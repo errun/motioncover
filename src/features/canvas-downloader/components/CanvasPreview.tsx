@@ -6,18 +6,19 @@
  */
 
 interface CanvasPreviewProps {
+  zh?: boolean;
   canvasUrl?: string;
   canvasNote?: string | null;
 }
 
-export function CanvasPreview({ canvasUrl, canvasNote }: CanvasPreviewProps) {
+export function CanvasPreview({ canvasUrl, canvasNote, zh }: CanvasPreviewProps) {
   return (
     <div className="mb-10">
-      <h2 className="text-lg font-semibold text-white mb-4">Canvas Preview</h2>
-      <div className="aspect-[9/16] max-w-xs md:max-w-xs lg:max-w-sm mx-auto bg-[#282828] rounded-lg overflow-hidden relative">
+      <h2 className="text-lg font-semibold text-white mb-4">{zh ? "Canvas 预览" : "Canvas Preview"}</h2>
+      <div className={canvasUrl ? "aspect-[9/16] max-w-sm mx-auto bg-[#282828] rounded-lg overflow-hidden relative" : "rounded-lg bg-white/5"}>
         {canvasUrl ? (
           <video
-            src={canvasUrl}
+            src={"/api/musicled/proxy?url=" + encodeURIComponent(canvasUrl)}
             loop
             controls
             muted
@@ -29,8 +30,10 @@ export function CanvasPreview({ canvasUrl, canvasNote }: CanvasPreviewProps) {
             <svg className="w-16 h-16 mb-4" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
             </svg>
-            <p>Canvas not available for this track</p>
-            <p className="text-sm mt-2">{canvasNote || "Not all tracks have a Canvas video"}</p>
+
+            <p className="text-sm mt-2">{zh
+              ? (canvasNote?.startsWith("No Canvas") ? "Spotify 未返回这首歌的 Canvas。" : "暂时无法获取原版 Canvas，可在 Spotify 查看或使用封面自制动画。")
+              : canvasNote || "Canvas unavailable"}</p>
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import TrackSearch from "@/components/TrackSearch";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Header from "@/components/Header";
@@ -132,6 +133,7 @@ export default async function SpotifyCanvasGuidePage() {
           ))}
         </div>
 
+        <div className="mt-6"><TrackSearch /></div>
         <section className="mt-10 bg-[#121212] rounded-xl p-6 border border-white/10">
           <h2 className="text-xl font-semibold text-white mb-3">
             {isZh ? "什么是 Spotify Canvas？" : "What is Spotify Canvas?"}

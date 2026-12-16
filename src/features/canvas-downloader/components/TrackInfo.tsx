@@ -20,7 +20,7 @@ export function TrackInfo({ trackData, spotifyThumbnail }: TrackInfoProps) {
       : "Unknown Artist";
   
   const displayCover =
-    trackData.artistImage || spotifyThumbnail || trackData.albumArt || undefined;
+    trackData.albumArt || spotifyThumbnail || trackData.artistImage || undefined;
   
   // 点击头像跳转：优先跳到确切的艺术家主页，其次跳到该艺术家的搜索页
   const artistProfileUrl =
@@ -32,7 +32,7 @@ export function TrackInfo({ trackData, spotifyThumbnail }: TrackInfoProps) {
   const coverContent = (
     <>
       {displayCover ? (
-        <Image src={displayCover} alt={artistName} fill className="object-cover" />
+        <Image src={"/api/musicled/proxy?url=" + encodeURIComponent(displayCover)} unoptimized loading="eager" alt={artistName} fill className="object-cover" />
       ) : (
         <div className="w-full h-full flex items-center justify-center">
           <svg className="w-12 h-12 text-white/20" fill="currentColor" viewBox="0 0 24 24">
@@ -44,7 +44,7 @@ export function TrackInfo({ trackData, spotifyThumbnail }: TrackInfoProps) {
   );
 
   return (
-    <div className="flex items-center gap-6 mb-8">
+    <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 mb-6">
       {artistProfileUrl ? (
         <a
           href={artistProfileUrl}
@@ -60,14 +60,16 @@ export function TrackInfo({ trackData, spotifyThumbnail }: TrackInfoProps) {
         </div>
       )}
       
-      <div className="flex-1">
-        <h1 className="text-2xl font-bold text-white mb-2">{artistName}</h1>
+      <div className="w-full min-w-0 sm:flex-1 text-center sm:text-left">
+        <h1 className="text-2xl font-bold text-white mb-2">{trackData.name}</h1>
+        <p className="text-white/70">{artistName}</p>
         
         {/* Spotify 播放器 */}
         {trackData.trackId && (
           <div className="mt-3">
             <iframe
               src={`https://open.spotify.com/embed/track/${trackData.trackId}`}
+              title="Spotify"
               width="100%"
               height="80"
               frameBorder="0"

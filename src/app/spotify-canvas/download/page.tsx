@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import TrackSearch from "@/components/TrackSearch";
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -55,6 +56,7 @@ export default async function SpotifyCanvasDownloadGuidePage() {
             : "Browse trending tracks or search for a specific song. If the track has a Canvas, you can preview and download it."}
         </p>
 
+        <TrackSearch />
         <section className="bg-[#181818] rounded-xl p-6 border border-white/10 space-y-4 text-white/70 leading-relaxed">
           <h2 className="text-xl font-semibold text-white">
             {isZh ? "步骤" : "Steps"}

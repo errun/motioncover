@@ -28,8 +28,8 @@ export async function downloadCanvas(
   title: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const response = await fetch(canvasUrl);
-    if (!response.ok) {
+    const response = await fetch("/api/musicled/proxy?url=" + encodeURIComponent(canvasUrl));
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("video/mp4")) {
       return { success: false, error: "Download failed" };
     }
 

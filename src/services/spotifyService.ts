@@ -5,8 +5,9 @@
  * @module services/spotifyService
  */
 
+import { embeddedTrack } from './spotifyEmbed';
 import { getJson, fetchWithTimeout } from '@/lib/httpClient';
-import { getAccessToken, getAnonymousToken, getClientCredentialsToken } from '@/features/spotify-core';
+import { getAccessToken, getClientCredentialsToken } from '@/features/spotify-core';
 import logger from '@/lib/logger';
 
 const log = logger.withPrefix('SpotifyService');
@@ -27,11 +28,13 @@ export interface SpotifyTrack {
     images: { url: string; width: number; height: number }[];
   };
   duration_ms: number;
+  preview_url?: string;
   external_urls: { spotify: string };
 }
 
 export interface TrackInfo {
   trackId: string;
+  previewUrl?: string;
   name: string;
   artists: string[];
   artistId?: string;
@@ -78,6 +81,8 @@ export interface SearchResult {
  * 通过 oEmbed API 获取基本歌曲信息（无需认证）
  */
 export async function getTrackInfoFromOEmbed(trackId: string): Promise<TrackInfo | null> {
+  const player = await embeddedTrack(trackId);
+  if (player?.albumArt) return player;
   const result = await getJson<{
     title: string;
     thumbnail_url: string;
@@ -108,7 +113,7 @@ export async function getTrackInfoFromOEmbed(trackId: string): Promise<TrackInfo
  * 通过 Spotify API 获取详细歌曲信息
  */
 export async function getTrackInfo(trackId: string): Promise<TrackInfo | null> {
-  const token = await getAccessToken();
+  const token = await getClientCredentialsToken();
   
   if (!token) {
     log.warn('无法获取 Token，回退到 oEmbed');
@@ -128,14 +133,16 @@ export async function getTrackInfo(trackId: string): Promise<TrackInfo | null> {
   }
   
   const track = result.data;
+  const player = track.preview_url ? null : await embeddedTrack(trackId);
   return {
+    previewUrl: track.preview_url || player?.previewUrl,
     trackId: track.id,
     name: track.name,
     artists: track.artists.map(a => a.name),
     artistId: track.artists[0]?.id,
     artistUrl: track.artists[0]?.external_urls?.spotify,
     album: track.album.name,
-    albumArt: track.album.images[0]?.url,
+    albumArt: track.album.images?.[0]?.url ?? player?.albumArt,
     spotifyUrl: track.external_urls.spotify,
     durationMs: track.duration_ms,
   };
@@ -175,14 +182,14 @@ async function fetchCanvasFromApi(trackId: string, token: string): Promise<Canva
     };
 
     const firstCanvas = data.canvases?.[0];
-    const canvasUrl = firstCanvas?.canvas_url || firstCanvas?.canvasUrl || firstCanvas?.url || null;
-
+    const url = firstCanvas?.canvas_url || firstCanvas?.canvasUrl || firstCanvas?.url;
+    const canvasUrl = url && /^https:\/\/(?:canvaz|canvazhead)\.scdn\.co\//.test(url) ? url : null;
     return {
       canvasUrl,
       debug: {
         status: response.status,
         statusText: response.statusText,
-        canvasesCount: Array.isArray(data.canvases) ? data.canvases.length : 0,
+        canvasesCount: Array.isArray(data.canvases) ? data.canvases.length : undefined,
       },
     };
   } catch (error) {
@@ -193,42 +200,24 @@ async function fetchCanvasFromApi(trackId: string, token: string): Promise<Canva
 
 /**
  * 获取 Canvas 视频 URL
- * 优先使用 Anonymous Token，失败后尝试 Client Credentials Token
+ * 使用应用凭证，服务不可用时不能断定歌曲没有 Canvas
  */
 export async function getCanvasUrl(trackId: string): Promise<CanvasInfo> {
-  // 1. 尝试使用 Anonymous Token
-  const anonToken = await getAnonymousToken();
-  if (anonToken) {
-    const result = await fetchCanvasFromApi(trackId, anonToken);
-    if (result.canvasUrl) {
-      log.info('Canvas 获取成功 (Anonymous Token)', { trackId });
-      return result;
-    }
-    log.debug('Anonymous Token Canvas 失败，尝试 Client Credentials', { trackId });
-  }
-
-  // 2. 回退到 Client Credentials Token
-  const ccToken = await getClientCredentialsToken();
-  if (ccToken) {
-    const result = await fetchCanvasFromApi(trackId, ccToken);
-    if (result.canvasUrl) {
-      log.info('Canvas 获取成功 (Client Credentials)', { trackId });
-      return result;
+  const token = await getClientCredentialsToken();
+  if (token) {
+    const result = await fetchCanvasFromApi(trackId, token);
+    if (result.canvasUrl) return result;
+    if (result.debug?.status === 200 && result.debug.canvasesCount === 0) {
+      return { canvasUrl: null, canvasNote: "No Canvas was returned for this track." };
     }
   }
-
-  // 3. 都失败
-  const canvasNote = anonToken
-    ? '该歌曲没有 Canvas 视频'
-    : 'Canvas 暂时不可用（Spotify Token 获取失败）';
-
-  return { canvasUrl: null, canvasNote };
+  return { canvasUrl: null, canvasNote: "Spotify Canvas is temporarily unavailable. This track may still have a Canvas on Spotify." };
 }
 
 /**
  * 搜索歌曲
  */
-export async function searchTracks(query: string, limit = 20): Promise<SearchResult> {
+export async function searchTracks(query: string, limit = 10): Promise<SearchResult> {
   const token = await getAccessToken();
   
   if (!token) {
@@ -239,7 +228,7 @@ export async function searchTracks(query: string, limit = 20): Promise<SearchRes
   const result = await getJson<{
     tracks: { items: SpotifyTrack[]; total: number };
   }>(
-    `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=${limit}`,
+    `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=${Math.min(10, Math.max(1, limit))}`,
     {
       headers: { 'Authorization': `Bearer ${token}` },
     }
@@ -282,23 +271,7 @@ export async function getCanvasApiResponse(trackId: string): Promise<CanvasApiRe
 
   // 如果都失败，尝试 oEmbed
   if (!trackInfo) {
-    const oEmbed = await getTrackInfoFromOEmbed(trackId);
-
-    if (oEmbed) {
-      return {
-        trackId,
-        name: oEmbed.name,
-        artists: oEmbed.artists,
-        album: oEmbed.album || 'Unknown Album',
-        albumArt: oEmbed.albumArt || null,
-        canvasUrl: canvasInfo.canvasUrl,
-        canvasNote: canvasInfo.canvasNote,
-        spotifyUrl: oEmbed.spotifyUrl,
-        artistUrl: null,
-      };
-    }
-
-    // 完全失败
+    // 已在 getTrackInfo 中尝试公开播放器和 oEmbed
     return {
       trackId,
       name: 'Spotify Track',

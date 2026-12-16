@@ -24,10 +24,12 @@ export class CoverLedVisualizer {
   private imageUrl: string;
   private fitMode: "cover" | "letterbox" = "cover";
 
-  constructor(container: HTMLElement, imageUrl: string) {
+  readonly ready: Promise<void>;
+
+  constructor(container: HTMLElement, imageUrl: string, private output?: {width: number; height: number}) {
     this.container = container;
     this.imageUrl = imageUrl;
-    void this.init(imageUrl);
+    this.ready = this.init(imageUrl);
   }
 
   private async init(imageUrl: string) {
@@ -39,7 +41,9 @@ export class CoverLedVisualizer {
       }
       this.setupCamera();
       await this.setupTexture(imageUrl);
+      if (this.output) this.renderer?.setSize(this.output.width, this.output.height);
       this.setupMesh();
+      if (this.output) return;
       this.setupResize();
       this.render();
     } catch (error) {
@@ -49,7 +53,7 @@ export class CoverLedVisualizer {
 
   private setupRenderer() {
     this.renderer = new Renderer({
-      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      dpr: this.output ? 1 : Math.min(window.devicePixelRatio || 1, 2),
       alpha: false,
       antialias: true,
     });
@@ -131,13 +135,22 @@ export class CoverLedVisualizer {
       this.program.uniforms.uResolution.value = [width, height];
     }
   }
+  frame(time: number) {
+    if (!this.gl || !this.program || this.gl.isContextLost()) throw new Error("WebGL unavailable. Enable hardware acceleration and retry.");
+    this.time = time;
+    this.draw();
+    return this.gl.canvas as HTMLCanvasElement;
+  }
 
   private render = () => {
-    if (this.isDisposed) return;
-    if (this.isFallback) return;
-    if (!this.renderer || !this.program || !this.camera || !this.mesh) return;
-
+    if (this.isDisposed || this.isFallback) return;
     this.rafId = requestAnimationFrame(this.render);
+    this.time += 0.016;
+    this.draw();
+  };
+
+  private draw() {
+    if (!this.renderer || !this.program || !this.camera || !this.mesh) return;
     this.time += 0.016;
 
     this.program.uniforms.uTime.value = this.time;
@@ -219,6 +232,7 @@ export class CoverLedVisualizer {
 
     if (this.gl?.canvas) {
       this.gl.canvas.remove();
+      if (this.output) this.gl.getExtension("WEBGL_lose_context")?.loseContext();
     }
 
     if (this.fallbackImg) {

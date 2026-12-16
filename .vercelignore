@@ -1,0 +1,8 @@
+.env*
+dev.err
+dev.out
+*.log
+*.md
+prd.txt
+todolist
+*.tsbuildinfo

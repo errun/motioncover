@@ -7,7 +7,8 @@ const USER_AGENT =
 
 const isAllowedHost = (host: string) => {
   const normalized = host.toLowerCase();
-  return normalized === "scdn.co" || normalized.endsWith(".scdn.co");
+  return ["image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com",
+    "i.scdn.co", "p.scdn.co", "canvaz.scdn.co", "canvazhead.scdn.co"].includes(normalized);
 };
 
 export async function GET(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Invalid url parameter" }, { status: 400 });
   }
 
-  if (target.protocol !== "https:" && target.protocol !== "http:") {
+  if (target.protocol !== "https:" || target.username || target.password || target.port) {
     return Response.json({ error: "Unsupported protocol" }, { status: 400 });
   }
 
@@ -32,17 +33,24 @@ export async function GET(request: NextRequest) {
   }
 
   const upstream = await fetch(target.toString(), {
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
     headers: {
       "User-Agent": USER_AGENT,
     },
-  });
+  }).catch(() => null);
 
+  if (!upstream) return Response.json({error: "Asset unavailable"}, {status: 502});
   if (!upstream.ok || !upstream.body) {
     return Response.json({ error: "Failed to fetch asset" }, { status: upstream.status || 502 });
   }
 
   const headers = new Headers();
   const contentType = upstream.headers.get("content-type");
+  if (!contentType || !/^(image\/(jpeg|webp|png|avif)|audio\/(mpeg|mp4)|video\/mp4)(;|$)/i.test(contentType)) {
+    return Response.json({error: "Unsupported media"}, {status: 415});
+  }
+  headers.set("x-content-type-options", "nosniff");
   if (contentType) {
     headers.set("content-type", contentType);
   }

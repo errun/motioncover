@@ -3,24 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CoverLedVisualizer } from "@/features/cover-led/CoverLedVisualizer";
-import { VideoExporter } from "@/features/revert-to-video/VideoExporter";
 import { createDefaultEffects } from "@/features/revert-to-video/recipeTypes";
-import type { AudioMappingConfig, EffectConfig } from "@/features/revert-to-video/recipeTypes";
+import type { AudioMappingConfig } from "@/features/revert-to-video/recipeTypes";
 import { extractTrackId } from "@/features/spotify-core";
 
 type ExportStatus = "idle" | "running" | "done" | "error";
-type QueueJobStatus = "pending" | "rendering" | "completed" | "failed" | "cancelled";
-type QueueJob = {
-  id: string;
-  status: QueueJobStatus;
-  progress: number;
-  eta?: number;
-  position?: number;
-  createdAt?: number;
-  completedAt?: number;
-  outputPath?: string;
-  error?: string | null;
-};
 
 const DEFAULT_EFFECTS = createDefaultEffects();
 const SPOTIFY_MIN_SECONDS = 3;
@@ -91,15 +78,12 @@ export default function CoverLedPage() {
   const [exportStatus, setExportStatus] = useState<ExportStatus>("idle");
   const [exportMessage, setExportMessage] = useState<string>("");
   const [exportProgress, setExportProgress] = useState<number>(0);
-  const [exportEta, setExportEta] = useState<number | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [queueJobs, setQueueJobs] = useState<QueueJob[]>([]);
-  const [queueStats, setQueueStats] = useState<{ pending: number; active: number; completed: number } | null>(null);
-  const [queueError, setQueueError] = useState<string | null>(null);
-  const [enqueueing, setEnqueueing] = useState(false);
-  const [showQueue, setShowQueue] = useState(false);
-  const [myJobIds, setMyJobIds] = useState<string[]>([]);
-  const [myJobTitles, setMyJobTitles] = useState<Record<string, string>>({});
+  const activeExport = useRef<AbortController | null>(null);
+  const [download, setDownload] = useState<{url: string; name: string} | null>(null);
+  const exporting = exportStatus === "running";
+  useEffect(() => () => { activeExport.current?.abort(); }, []);
+  useEffect(() => () => { if (download) URL.revokeObjectURL(download.url); }, [download]);
   const [exportResolution, setExportResolution] = useState<number>(1080);
   const [exportFps, setExportFps] = useState<number>(30);
   const [exportPreset, setExportPreset] = useState<"custom" | "spotify">("custom");
@@ -139,7 +123,7 @@ export default function CoverLedPage() {
   const [imageUploading, setImageUploading] = useState(false);
   const [imageUploadProgress, setImageUploadProgress] = useState(0);
 
-  const exportEnabled = Boolean(audioFile && imageDataUrl && !enqueueing);
+  const exportEnabled = Boolean(audioFile && imageDataUrl && !exporting);
   const exportSettings = useMemo(() => {
     if (exportPreset === "spotify") {
       return { width: 720, height: 1280, fps: 24 };
@@ -194,25 +178,6 @@ export default function CoverLedPage() {
       beats: bars * 4,
     };
   }, [bpmMode, bpmExportValue]);
-
-  const visibleQueueJobs = useMemo(() => {
-    if (myJobIds.length === 0) return [];
-    const idSet = new Set(myJobIds);
-    return queueJobs.filter((job) => idSet.has(job.id));
-  }, [queueJobs, myJobIds]);
-
-  const getJobLabel = useCallback(
-    (job: QueueJob) => {
-      if (job.outputPath) {
-        const fileName = job.outputPath.split(/[\\/]/).pop();
-        if (fileName) {
-          return fileName.replace(/\.[^.]+$/, "");
-        }
-      }
-      return myJobTitles[job.id] || job.id;
-    },
-    [myJobTitles]
-  );
 
   useEffect(() => {
     if (exportPreset !== "spotify") return;
@@ -1054,6 +1019,11 @@ export default function CoverLedPage() {
     [handleAudioChange]
   );
 
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("track");
+    if (id && /^[a-zA-Z0-9]{22}$/.test(id)) setSpotifyLink("https://open.spotify.com/track/" + id);
+  }, []);
+
   const handleSpotifyImport = useCallback(async (linkOverride?: string) => {
     const linkSource = typeof linkOverride === "string" ? linkOverride : spotifyLink;
     const link = linkSource.trim();
@@ -1083,7 +1053,7 @@ export default function CoverLedPage() {
         await loadImageFromUrl(data.albumArt);
       }
       if (data.previewUrl) {
-        await loadAudioFromUrl(data.previewUrl);
+        await loadAudioFromUrl(data.previewUrl).catch(() => setSpotifyError("PREVIEW_MISSING"));
       } else {
         setSpotifyError("PREVIEW_MISSING");
       }
@@ -1113,55 +1083,20 @@ export default function CoverLedPage() {
     return () => window.clearTimeout(timer);
   }, [spotifyLink, spotifyLoading, handleSpotifyImport]);
 
-  const fetchQueueSnapshot = useCallback(async () => {
-    try {
-      const response = await fetch("/api/render/queue");
-      if (!response.ok) {
-        throw new Error("Failed to load render queue");
-      }
-      const data = await response.json() as {
-        stats: { pending: number; active: number; completed: number };
-        pending: QueueJob[];
-        active: QueueJob[];
-        completed: QueueJob[];
-      };
-      setQueueStats(data.stats);
-      setQueueJobs([...data.active, ...data.pending, ...data.completed]);
-      setQueueError(null);
-    } catch (error) {
-      setQueueError(error instanceof Error ? error.message : "Queue unavailable");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!showQueue) return;
-    void fetchQueueSnapshot();
-    const timer = window.setInterval(() => {
-      void fetchQueueSnapshot();
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [fetchQueueSnapshot, showQueue]);
-
   const handleExport = useCallback(async () => {
     if (!audioFile || !imageDataUrl) {
       setExportError("Upload audio and cover first.");
       return;
     }
 
-    setShowQueue(true);
-    if (enqueueing) return;
-    setEnqueueing(true);
+    if (activeExport.current) return;
+    const controller = new AbortController();
+    activeExport.current = controller;
+    setDownload(null);
     setExportStatus("running");
     setExportError(null);
     setExportProgress(0);
-    setExportMessage("Starting...");
-    setExportEta(null);
-
-    const effects: EffectConfig = {
-      ...DEFAULT_EFFECTS,
-      audioMapping: mappingRef.current,
-    };
-
+    setExportMessage("Preparing audio…");
     const { width, height, fps } = exportSettings;
     const bpmLoopEnabled = exportPreset === "spotify" && bpmMode === "bpm";
     const bpmSegmentDuration = Math.max(0.1, bpmLoopInfo?.duration ?? SPOTIFY_MAX_SECONDS);
@@ -1173,55 +1108,42 @@ export default function CoverLedPage() {
         : exportPreset === "spotify"
           ? Math.max(0, spotifyEndSec - spotifyStartSec)
           : undefined;
-    const rhythmMode = bpmMode;
     const bpmToUse = bpmSource === "manual" ? bpmValue : bpmAuto;
     const exportTitle =
       spotifyTrack?.name ||
       (audioFile?.name ? audioFile.name.replace(/\.[^/.]+$/, "").trim() : "") ||
       "export";
 
-    const exporter = new VideoExporter({
-      fps,
-      width,
-      height,
-    });
-
     try {
-      const { jobId } = await exporter.enqueue({
-        audioFile,
-        imageFile: imageDataUrl,
-        effects,
-        maxDurationSec: bpmLoopEnabled ? bpmSegmentDuration : undefined,
-        segmentStartSec,
-        segmentDurationSec,
-        rhythmMode,
-        bpm: bpmToUse ?? undefined,
-        title: exportTitle,
-        onProgress: (p) => {
-          setExportProgress(p.progress);
-          setExportMessage(p.message);
-          setExportEta(p.eta ?? null);
+      const { exportMp4 } = await import("@/features/cover-led/exportMp4");
+      const file = await exportMp4({
+        audioFile, image: imageDataUrl, width, height, fps,
+        start: segmentStartSec, length: segmentDurationSec,
+        mapping: mappingRef.current, midGain: PREVIEW_GAIN,
+        bpm: bpmMode === "bpm" ? bpmToUse ?? undefined : undefined,
+        signal: controller.signal,
+        progress: fraction => {
+          setExportProgress(fraction);
+          if (fraction >= .08) setExportMessage("Encoding MP4 locally…");
         },
       });
-
-      setMyJobIds((prev) => {
-        if (prev.includes(jobId)) return prev;
-        return [jobId, ...prev].slice(0, 50);
-      });
-      setMyJobTitles((prev) => ({
-        ...prev,
-        [jobId]: exportTitle,
-      }));
-      setExportStatus("idle");
-      setExportMessage("Queued");
-      setExportProgress(0);
-      setExportEta(null);
-      void fetchQueueSnapshot();
+      controller.signal.throwIfAborted();
+      const url = URL.createObjectURL(file);
+      const name = exportTitle + "-" + width + "x" + height + ".mp4";
+      setDownload({ url, name });
+      setExportStatus("done");
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
     } catch (error) {
-      setExportStatus("error");
-      setExportError(error instanceof Error ? error.message : "Export failed");
+      if (controller.signal.aborted) setExportStatus("idle");
+      else {
+        setExportStatus("error");
+        setExportError(error instanceof Error ? error.message : "Export failed");
+      }
     } finally {
-      setEnqueueing(false);
+      activeExport.current = null;
     }
   }, [
     audioFile,
@@ -1236,21 +1158,7 @@ export default function CoverLedPage() {
     bpmAuto,
     bpmLoopInfo,
     spotifyTrack,
-    enqueueing,
-    fetchQueueSnapshot,
   ]);
-
-  const handleCancelJob = useCallback(
-    async (jobId: string) => {
-      try {
-        await fetch(`/api/render/${jobId}/cancel`, { method: "POST" });
-      } finally {
-        void fetchQueueSnapshot();
-      }
-    },
-    [fetchQueueSnapshot]
-  );
-
   const handlePreview = useCallback(() => {
     const player = audioPlayerRef.current;
     if (!player) return;
@@ -1282,12 +1190,6 @@ export default function CoverLedPage() {
     }, duration * 1000);
   }, [exportPreset, spotifyStartSec, spotifyEndSec, bpmMode, bpmLoopInfo]);
 
-  const getDownloadUrl = useCallback((outputPath?: string) => {
-    if (!outputPath) return null;
-    const fileName = outputPath.split(/[\\/]/).pop();
-    if (!fileName) return null;
-    return `/api/download/${fileName}`;
-  }, []);
 
   const toggleAudioPlayback = useCallback(() => {
     const player = audioPlayerRef.current;
@@ -1416,8 +1318,8 @@ export default function CoverLedPage() {
             }`}
           />
           <p className="text-xs text-zinc-500 mt-3">
-            Upload audio and cover image to drive the preview. Export uses the built-in renderer
-            (FFmpeg must be available on this machine).
+            Upload audio and a cover to preview. MP4 export runs in your browser.
+            Keep this tab open until the download starts.
           </p>
 
           <div className="mt-4 space-y-4">
@@ -1601,8 +1503,7 @@ export default function CoverLedPage() {
               <h2 className="text-sm font-semibold text-zinc-200">Cover Image</h2>
               {exportPreset === "spotify" && imageDataUrl && imageSize && !spotifyCoverOk && (
                 <p className="text-xs text-amber-300/90">
-                  Spotify Canvas requires a 9:16 portrait cover (720x1280). Upload a matching image
-                  to avoid letterboxing.
+                  The 9:16 export will include padding. Use a portrait cover to fill the frame.
                 </p>
               )}
               <input
@@ -1733,7 +1634,7 @@ export default function CoverLedPage() {
               </div>
             )}
             {spotifyError === "PREVIEW_MISSING" && !spotifyLoading && (
-              <p className="text-xs text-amber-400">暂无试听片段</p>
+              <p className="text-xs text-amber-400">Cover imported. Preview unavailable. Choose an audio file to continue.</p>
             )}
             {spotifyError && spotifyError !== "PREVIEW_MISSING" && !spotifyLoading && (
               <p className="text-xs text-rose-400">{spotifyError}</p>
@@ -2314,10 +2215,10 @@ export default function CoverLedPage() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={!audioFile || !imageDataUrl || enqueueing}
+                disabled={!audioFile || !imageDataUrl || exporting}
                 onClick={handlePreview}
                 className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  !audioFile || !imageDataUrl || enqueueing
+                  !audioFile || !imageDataUrl || exporting
                     ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
                     : "bg-indigo-500 hover:bg-indigo-600 text-white"
                 }`}
@@ -2334,7 +2235,7 @@ export default function CoverLedPage() {
                     : "bg-zinc-800 text-zinc-500 cursor-not-allowed"
                 }`}
               >
-                {enqueueing ? "Queueing..." : "Start Export"}
+                {exporting ? "Exporting…" : "Start Export"}
               </button>
             </div>
 
@@ -2350,7 +2251,6 @@ export default function CoverLedPage() {
                   <span>{exportMessage || "Working..."}</span>
                   <span>
                     {Math.round(exportProgress * 100)}%
-                    {exportEta !== null ? ` (ETA ${exportEta}s)` : ""}
                   </span>
                 </div>
               </div>
@@ -2360,83 +2260,10 @@ export default function CoverLedPage() {
               <p className="text-sm text-rose-400">Export failed: {exportError}</p>
             )}
 
-            {showQueue && (
-              <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-zinc-200">Render Queue</h3>
-                    <p className="text-xs text-zinc-500">Shared across all users.</p>
-                  </div>
-                  {queueStats && (
-                    <div className="text-xs text-zinc-400">
-                      {queueStats.pending} pending · {queueStats.active} running · {queueStats.completed} done
-                    </div>
-                  )}
-                </div>
-                {queueError && <p className="text-xs text-rose-400">{queueError}</p>}
-                {!queueError && visibleQueueJobs.length === 0 && (
-                  <p className="text-xs text-zinc-500">No jobs from this session yet.</p>
-                )}
-                {!queueError && visibleQueueJobs.length > 0 && (
-                  <div className="space-y-2">
-                    {visibleQueueJobs.map((job) => {
-                      const downloadUrl = job.status === "completed" ? getDownloadUrl(job.outputPath) : null;
-                      const isCancelable = job.status === "pending" || job.status === "rendering";
-                      const jobLabel = getJobLabel(job);
-                      return (
-                        <div
-                          key={job.id}
-                          className="rounded-md border border-zinc-800 bg-zinc-900/60 p-3 space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-3 text-xs">
-                            <div className="min-w-0">
-                              <div className="text-zinc-300 truncate" title={jobLabel}>
-                                {jobLabel}
-                              </div>
-                              <div className="text-zinc-500">
-                                {job.status === "pending" && `Waiting · #${job.position ?? "-"}`}
-                                {job.status === "rendering" && `Rendering · ${Math.round(job.progress || 0)}%`}
-                                {job.status === "completed" && "Completed"}
-                                {job.status === "failed" && "Failed"}
-                                {job.status === "cancelled" && "Cancelled"}
-                              </div>
-                            </div>
-                            {isCancelable && (
-                              <button
-                                type="button"
-                                onClick={() => handleCancelJob(job.id)}
-                                className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
-                              >
-                                Cancel
-                              </button>
-                            )}
-                          </div>
-                          {job.status === "rendering" && (
-                            <div className="h-2 rounded-full bg-zinc-800 overflow-hidden">
-                              <div
-                                className="h-full bg-emerald-500"
-                                style={{ width: `${Math.min(100, Math.max(0, job.progress || 0))}%` }}
-                              />
-                            </div>
-                          )}
-                          {job.status === "completed" && downloadUrl && (
-                            <a
-                              href={downloadUrl}
-                              className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-600"
-                            >
-                              Download
-                            </a>
-                          )}
-                          {job.status === "failed" && job.error && (
-                            <p className="text-xs text-rose-400">{job.error}</p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+            {exporting && <button type="button" onClick={() => activeExport.current?.abort()}
+              className="text-sm text-zinc-300 underline">Cancel export</button>}
+            {download && <a href={download.url} download={download.name}
+              className="block break-all text-sm text-emerald-300 underline">Download MP4 · {download.name}</a>}
           </div>
         </section>
       </main>

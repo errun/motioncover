@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
+import TrackSearch from "@/components/TrackSearch";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
@@ -31,7 +32,7 @@ function SearchContent() {
   const pathname = usePathname();
   const locale = getLocaleFromPathname(pathname);
   const query = searchParams.get("q") || "";
-  const [results, setResults] = useState<{ artists: Artist[]; tracks: Track[] }>({ artists: [], tracks: [] });
+  const [results, setResults] = useState<{ artists: Artist[]; tracks: Track[]; source?: string }>({ artists: [], tracks: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,30 +42,33 @@ function SearchContent() {
       return;
     }
 
+    const controller = new AbortController();
     const fetchResults = async () => {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         if (!response.ok) {
           throw new Error("Search failed");
         }
         const data = await response.json();
         setResults(data);
       } catch {
-        setError("Failed to search. Please try again.");
+        if (controller.signal.aborted) return;
+        setError(locale === "zh" ? "搜索服务暂不可用，请粘贴歌曲链接。" : "Search unavailable. Paste a Spotify track link or try again later.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchResults();
-  }, [query]);
+    return () => controller.abort();
+  }, [query, locale]);
 
   if (!query) {
     return (
       <div className="text-center py-20">
-        <p className="text-white/70">Enter a search query to find artists and tracks</p>
+        <p className="text-white/70">{locale === "zh" ? "请输入歌曲、歌手或 Spotify 歌曲链接" : "Enter a song, artist or Spotify track link"}</p>
       </div>
     );
   }
@@ -87,15 +91,25 @@ function SearchContent() {
 
   return (
     <div className="space-y-12">
+      {results.source === "playlists" && <p className="text-sm text-amber-200">
+        {locale === "zh" ? "完整搜索暂时不可用，仅显示 Spotify 公开歌单中的匹配项。可直接粘贴歌曲链接。" :
+          "Full search unavailable. Showing matches from public Spotify playlists only. You can also paste a track link."}
+        <a className="ml-2 underline text-emerald-300" href={"https://open.spotify.com/search/" + encodeURIComponent(query)} target="_blank" rel="noopener noreferrer">
+          {locale === "zh" ? "在 Spotify 搜索全部歌曲" : "Search all of Spotify"}
+        </a>
+      </p>}
+      {!results.artists.length && !results.tracks.length && <p className="text-center text-white/70">
+        {locale === "zh" ? "没有找到匹配项，请换个关键词或粘贴歌曲链接。" : "No matches. Try another term or paste a Spotify track link."}
+      </p>}
       {/* Artists Section */}
       {results.artists.length > 0 && (
         <section>
-          <h2 className="text-2xl font-bold text-white mb-6">Artists</h2>
+          <h2 className="text-2xl font-bold text-white mb-6">{locale === "zh" ? "歌手" : "Artists"}</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {results.artists.map((artist) => (
               <Link
                 key={artist.id}
-                href={withLocalePathname(`/artist/${artist.id}`, locale)}
+                href={artist.spotifyUrl || withLocalePathname(`/artist/${artist.id}`, locale)}
                 className="bg-[#181818] hover:bg-[#282828] p-4 rounded-lg transition-colors group"
               >
                 <div className="aspect-square relative mb-4 rounded-full overflow-hidden bg-[#282828]">
@@ -120,7 +134,7 @@ function SearchContent() {
       {/* Tracks Section */}
       {results.tracks.length > 0 && (
         <section>
-          <h2 className="text-2xl font-bold text-white mb-6">Tracks</h2>
+          <h2 className="text-2xl font-bold text-white mb-6">{locale === "zh" ? "歌曲" : "Tracks"}</h2>
           <div className="space-y-2">
             {results.tracks.map((track) => (
               <Link
@@ -141,10 +155,10 @@ function SearchContent() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="font-medium text-white truncate">{track.name}</h3>
-                  <p className="text-sm text-white/50 truncate">{track.artists.join(", ")} • {track.album}</p>
+                  <p className="text-sm text-white/50 truncate">{track.artists.join(", ")}{track.album && " • " + track.album}</p>
                 </div>
                 <button className="opacity-0 group-hover:opacity-100 px-4 py-2 bg-[#1db954] text-white rounded-full text-sm font-medium transition-opacity">
-                  Get Canvas
+                  {locale === "zh" ? "查看歌曲" : "View track"}
                 </button>
               </Link>
             ))}
@@ -160,6 +174,7 @@ export default function SearchPage() {
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 pt-24 pb-12 px-4 max-w-6xl mx-auto w-full">
+        <TrackSearch />
         <Suspense fallback={<div className="flex justify-center py-20"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#1db954]"></div></div>}>
           <SearchContent />
         </Suspense>

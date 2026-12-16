@@ -30,7 +30,7 @@ export default function Header() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-[#121212]/95 backdrop-blur-sm border-b border-white/10">
-      <nav className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-6">
+      <nav className="max-w-6xl mx-auto relative px-4 py-2 sm:py-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-2 sm:gap-6">
         <Link
           href={withLocalePathname("/", locale)}
           className="text-xl font-bold text-white hover:text-[#1db954] transition-colors"
@@ -38,7 +38,7 @@ export default function Header() {
           MotionCover
         </Link>
 
-        <div className="flex items-center gap-4 sm:gap-6">
+        <div className="flex w-full sm:w-auto items-center justify-between gap-2 sm:gap-6 whitespace-nowrap">
           {navLinks.map((link) => {
             const isActive =
               activePath === link.href || activePath.startsWith(`${link.href}/`);
@@ -56,7 +56,7 @@ export default function Header() {
             );
           })}
 
-          <div className="flex items-center gap-1 rounded-full border border-white/15 bg-white/5 p-1">
+          <div className="absolute right-4 top-1.5 sm:static flex items-center gap-1 rounded-full border border-white/15 bg-white/5 p-1">
             <Link
               href={enHref}
               className={`px-2 py-1 text-xs rounded-full transition-colors ${
