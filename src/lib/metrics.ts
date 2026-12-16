@@ -107,10 +107,13 @@ export function activate() {
   (window as MetricsWindow)["ga-disable-G-DT8NFE95MX"] = false;
   gtag("consent", "default", { analytics_storage: "granted", ad_storage: "denied",
     ad_user_data: "denied", ad_personalization: "denied" });
-  gtag("js", new Date());
-  gtag("config", measurement, { ...page(), page_referrer: referrer(), send_page_view: false,
+  // Apply before js: the Google container can initialize a destination before config runs.
+  const settings = { ...page(), page_referrer: referrer(), send_page_view: false,
     allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: location.hostname,
-    cookie_prefix: "motioncover" });
+    cookie_prefix: "motioncover" };
+  gtag("set", settings);
+  gtag("js", new Date());
+  gtag("config", measurement, settings);
   if (location.hostname !== "localhost" && !document.querySelector('script[src^="https://www.googletagmanager.com/gtag/"]')) {
     script("https://www.googletagmanager.com/gtag/js?id=" + measurement);
   }
