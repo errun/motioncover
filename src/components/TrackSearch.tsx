@@ -10,7 +10,7 @@ export default function TrackSearch() {
   const zh = locale === "zh";
   const router = useRouter();
   const [invalid, setInvalid] = useState(false);
-  const label = zh ? "搜索歌曲、歌手或粘贴 Spotify 歌曲链接" : "Song, artist or Spotify track link";
+  const label = zh ? "歌名、歌手或 Spotify 歌曲链接" : "Song, artist or Spotify track link";
   return (
     <form className="max-w-2xl mx-auto mb-8" onSubmit={event => {
       event.preventDefault();
@@ -22,7 +22,7 @@ export default function TrackSearch() {
         withLocalePathname("/search", locale) + "?q=" + encodeURIComponent(query));
     }}>
       <div className="flex gap-2">
-        <input type="search" required maxLength={200} name="q" aria-label={label} placeholder={label}
+        <input type="search" required maxLength={200} name="q" aria-label={label} placeholder={label} autoComplete="off"
           onChange={() => setInvalid(false)}
           className="min-w-0 flex-1 rounded-full border border-white/20 bg-zinc-900 px-4 py-3 text-white text-sm" />
         <button className="rounded-full px-5 bg-[#1ed760] font-semibold text-black">{zh ? "搜索" : "Search"}</button>

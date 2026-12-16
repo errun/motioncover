@@ -13,11 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const isZh = locale === "zh";
 
   const title = isZh
-    ? "如何下载 Spotify Canvas（下载教程与排查）"
-    : "How to Download Spotify Canvas (Step-by-step + Troubleshooting)";
+    ? "如何查看 Spotify Canvas 与导出自己的视频"
+    : "Spotify Canvas Download Guide · Watch or Create";
   const description = isZh
-    ? "从 Spotify 歌曲链接下载 Canvas：步骤、常见问题与原因排查。"
-    : "Download a Canvas from a Spotify track link: steps, common issues, and troubleshooting.";
+    ? "在 Spotify 中查看原版 Canvas，在 MotionCover 导出自己的循环视频。"
+    : "View original videos in Spotify or make your own MP4 in MotionCover.";
 
   return {
     title,
@@ -47,71 +47,12 @@ export default async function SpotifyCanvasDownloadGuidePage() {
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 pt-24 pb-12 px-4 max-w-3xl mx-auto w-full">
-        <h1 className="text-3xl md:text-4xl font-bold text-white mb-3 text-center">
-          {isZh ? "如何下载 Spotify Canvas" : "How to Download Spotify Canvas"}
-        </h1>
-        <p className="text-white/70 text-center mb-8">
-          {isZh
-            ? "浏览热门歌曲找到喜欢的 Canvas，或搜索特定歌曲。如果该曲目有 Canvas，就可以预览并下载。"
-            : "Browse trending tracks or search for a specific song. If the track has a Canvas, you can preview and download it."}
-        </p>
-
+        <h1 className="text-3xl font-bold mb-4">{isZh ? "如何查看原版 Spotify Canvas？" : "Can I download a Spotify Canvas?"}</h1>
+        <p className="leading-7 text-zinc-300 mb-6">{isZh ? "本站不提供歌手原版视频下载。搜索歌曲或粘贴歌曲链接，选择「在 Spotify 中打开」，然后在手机应用的「正在播放」页面查看。部分歌曲没有 Canvas。" : "Original videos are not available for download here. Search or paste a track link, open it in Spotify and check Now Playing on mobile. Some tracks have no Canvas."}</p>
         <TrackSearch />
-        <section className="bg-[#181818] rounded-xl p-6 border border-white/10 space-y-4 text-white/70 leading-relaxed">
-          <h2 className="text-xl font-semibold text-white">
-            {isZh ? "步骤" : "Steps"}
-          </h2>
-          <ol className="list-decimal pl-5 space-y-2">
-            <li>
-              <Link
-                href={withLocalePathname("/charts", locale)}
-                className="text-[#1db954] hover:underline"
-              >
-                {isZh ? "浏览热门歌曲" : "Browse trending tracks"}
-              </Link>
-              {isZh ? "，或使用搜索功能查找特定歌曲。" : ", or use search to find a specific song."}
-            </li>
-            <li>
-              {isZh
-                ? "点击歌曲进入 Canvas 页面。"
-                : "Click a track to view its Canvas page."}
-            </li>
-            <li>
-              {isZh
-                ? "预览 Canvas，点击 Download 下载。"
-                : "Preview the Canvas, then click Download."}
-            </li>
-          </ol>
-        </section>
-
-        <section className="mt-8 bg-[#121212] rounded-xl p-6 border border-white/10 space-y-4 text-white/70 leading-relaxed">
-          <h2 className="text-xl font-semibold text-white">
-            {isZh ? "常见问题" : "Common issues"}
-          </h2>
-          <ul className="list-disc pl-5 space-y-2">
-            <li>
-              {isZh
-                ? "提示没有 Canvas：并非所有歌曲都上传了 Canvas。"
-                : "No Canvas available: not every track has a Canvas uploaded."}
-            </li>
-            <li>
-              {isZh
-                ? "地区/账号差异：Canvas 可能存在地区限制或 A/B 差异。"
-                : "Region/account differences: Canvas can vary by region or A/B tests."}
-            </li>
-            <li>
-              {isZh
-                ? "网络问题：如果 Spotify 连接不稳定，可能会加载失败。"
-                : "Network issues: unstable Spotify access may cause loading failures."}
-            </li>
-          </ul>
-        </section>
-
-        <p className="mt-8 text-xs text-white/50 leading-relaxed">
-          {isZh
-            ? "版权提示：Canvas 归艺术家/厂牌所有。请尊重版权，避免未授权的商业使用。"
-            : "Copyright note: Canvas videos are owned by artists/labels. Respect rights and avoid unauthorized commercial use."}
-        </p>
+        <Link className="block p-5 bg-zinc-900 rounded-2xl text-emerald-300" href={withLocalePathname("/spotify-canvas/maker", locale)}>
+          {isZh ? "用自己的图片和音乐制作并下载 MP4" : "Create and download an MP4 with your own image and music"} →
+        </Link>
       </main>
       <Footer />
     </div>

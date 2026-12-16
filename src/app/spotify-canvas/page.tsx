@@ -13,11 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const isZh = locale === "zh";
 
   const title = isZh
-    ? "Spotify Canvas 指南：下载、尺寸规范与制作建议"
-    : "Spotify Canvas Guide: Download, Specs, Dimensions & Tips";
+    ? "Spotify Canvas 指南：查看、尺寸规范与制作建议"
+    : "Spotify Canvas Guide: Viewing, Specs, Dimensions & Tips";
   const description = isZh
-    ? "了解 Spotify Canvas 是什么、常见尺寸/时长规范，以及如何下载与制作。"
-    : "Learn what Spotify Canvas is, common specs (dimensions/length), and how to download or create one.";
+    ? "了解 Spotify Canvas 是什么、常见尺寸/时长规范，以及如何查看与制作。"
+    : "Learn what Spotify Canvas is, common specs (dimensions/length), and how to view or create one.";
 
   return {
     title,
@@ -47,14 +47,14 @@ export default async function SpotifyCanvasGuidePage() {
     ? "Spotify Canvas 指南"
     : "Spotify Canvas Guide";
   const subtitle = isZh
-    ? "一页看懂：Canvas 是什么、规格（尺寸/时长）、下载方式与制作建议。"
-    : "Everything in one place: what Canvas is, specs (dimensions/length), downloading, and creation tips.";
+    ? "一页看懂：Canvas 是什么、规格（尺寸/时长）、查看方式与制作建议。"
+    : "Everything in one place: what Canvas is, specs (dimensions/length), viewing, and creation tips.";
 
   const cards = isZh
     ? [
         {
           title: "浏览热门 Canvas",
-          desc: "浏览热门歌曲的 Canvas 视频，预览并下载。",
+          desc: "查看全球榜单，在 Spotify 上打开歌曲。",
           href: "/charts",
         },
         {
@@ -69,19 +69,19 @@ export default async function SpotifyCanvasGuidePage() {
         },
         {
           title: "制作 / Maker",
-          desc: "如何为自己的歌曲制作并上传 Canvas（面向艺术家）。",
+          desc: "使用六款免费模板在浏览器中制作竖屏短片。",
           href: "/spotify-canvas/maker",
         },
         {
-          title: "下载教程",
-          desc: "下载步骤、常见问题与排查建议。",
+          title: "查看原版 Canvas",
+          desc: "在 Spotify 上观看，或导出自己的作品。",
           href: "/spotify-canvas/download",
         },
       ]
     : [
         {
           title: "Browse Top Canvas",
-          desc: "Browse Canvas videos from trending tracks, preview and download.",
+          desc: "Find charting tracks and open them in Spotify.",
           href: "/charts",
         },
         {
@@ -96,12 +96,12 @@ export default async function SpotifyCanvasGuidePage() {
         },
         {
           title: "Maker / Creator",
-          desc: "How artists create and upload a Canvas for their tracks.",
+          desc: "Create your own loop with six free templates.",
           href: "/spotify-canvas/maker",
         },
         {
-          title: "How to Download",
-          desc: "Step-by-step download instructions and troubleshooting.",
+          title: "Watch an original Canvas",
+          desc: "Watch in Spotify or export your own video.",
           href: "/spotify-canvas/download",
         },
       ];

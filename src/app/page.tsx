@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import TrackSearch from "@/components/TrackSearch";
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -12,11 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const isZh = locale === "zh";
 
   const title = isZh
-    ? "MotionCover：Spotify Canvas 下载器与音乐可视化工具"
-    : "MotionCover: Spotify Canvas Downloader & Music Visualizer Tools";
+    ? "MotionCover：Spotify Canvas 制作器与音乐可视化工具"
+    : "MotionCover: Spotify Canvas Maker & Music Visualizer Tools";
   const description = isZh
-    ? "免费下载 Spotify Canvas 循环视频，并探索音频驱动特效、2.5D 视差封面与 AI 分层实验。"
-    : "Download Spotify Canvas loops and explore audio-reactive effects, 2.5D parallax covers, and AI layering experiments.";
+    ? "用自己的素材免费制作 Spotify Canvas 循环视频，并探索音频驱动特效、2.5D 视差封面与 AI 分层实验。"
+    : "Create Spotify Canvas loops for free and explore audio-reactive effects, 2.5D parallax covers, and AI layering experiments.";
 
   return {
     title,
@@ -52,6 +53,11 @@ export default async function Home() {
     cards: isZh
       ? [
           {
+            id: "maker", pill: "免费", pillText: "Spotify Canvas",
+            title: "动态封面制作器", desc: "用自己的图片和音乐制作 3–8 秒的循环短片。六款模板，浏览器本地导出 MP4。",
+            href: "/spotify-canvas/maker", accent: "emerald", cta: "开始制作",
+          },
+          {
             id: "tool-1",
             pill: "功能 1",
             pillText: "封面 2.5D 视差",
@@ -84,6 +90,11 @@ export default async function Home() {
 
         ]
       : [
+          {
+            id: "maker", pill: "FREE", pillText: "Spotify Canvas",
+            title: "Spotify Canvas Maker", desc: "Create a 3–8 second loop with your artwork and music. Six templates and local MP4 export.",
+            href: "/spotify-canvas/maker", accent: "emerald", cta: "Create a Canvas",
+          },
           {
             id: "tool-1",
             pill: "TOOL 1",
@@ -164,7 +175,8 @@ export default async function Home() {
             <p className="text-sm sm:text-base text-zinc-400">{copy.subtitle}</p>
           </header>
 
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          <TrackSearch />
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4 sm:gap-6">
             {copy.cards.map((card) => {
               const styles = accentToClasses(card.accent);
               return (

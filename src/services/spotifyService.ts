@@ -6,13 +6,12 @@
  */
 
 import { embeddedTrack } from './spotifyEmbed';
-import { getJson, fetchWithTimeout } from '@/lib/httpClient';
+import { getJson } from '@/lib/httpClient';
 import { getAccessToken, getClientCredentialsToken } from '@/features/spotify-core';
 import logger from '@/lib/logger';
 
 const log = logger.withPrefix('SpotifyService');
 
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 // =============================================================================
 // 类型定义
@@ -148,70 +147,9 @@ export async function getTrackInfo(trackId: string): Promise<TrackInfo | null> {
   };
 }
 
-/**
- * 从 track-canvases API 获取 Canvas URL
- * @internal
- */
-async function fetchCanvasFromApi(trackId: string, token: string): Promise<CanvasInfo> {
-  try {
-    const response = await fetchWithTimeout(
-      `https://spclient.wg.spotify.com/track-canvases/v0/canvases?track_ids=${encodeURIComponent(trackId)}`,
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json',
-          'User-Agent': USER_AGENT,
-          'app-platform': 'WebPlayer',
-        },
-      },
-      10000
-    );
-
-    if (!response.ok) {
-      const bodyText = await response.text().catch(() => '');
-      const bodyPreview = bodyText.slice(0, 400).replace(/\s+/g, ' ').trim();
-      log.warn('track-canvases API 失败', { trackId, status: response.status });
-      return {
-        canvasUrl: null,
-        debug: { status: response.status, statusText: response.statusText, bodyPreview },
-      };
-    }
-
-    const data = await response.json() as {
-      canvases?: Array<{ canvas_url?: string; canvasUrl?: string; url?: string }>;
-    };
-
-    const firstCanvas = data.canvases?.[0];
-    const url = firstCanvas?.canvas_url || firstCanvas?.canvasUrl || firstCanvas?.url;
-    const canvasUrl = url && /^https:\/\/(?:canvaz|canvazhead)\.scdn\.co\//.test(url) ? url : null;
-    return {
-      canvasUrl,
-      debug: {
-        status: response.status,
-        statusText: response.statusText,
-        canvasesCount: Array.isArray(data.canvases) ? data.canvases.length : undefined,
-      },
-    };
-  } catch (error) {
-    log.error('Canvas 请求异常', error);
-    return { canvasUrl: null, canvasNote: '请求失败' };
-  }
-}
-
-/**
- * 获取 Canvas 视频 URL
- * 使用应用凭证，服务不可用时不能断定歌曲没有 Canvas
- */
-export async function getCanvasUrl(trackId: string): Promise<CanvasInfo> {
-  const token = await getClientCredentialsToken();
-  if (token) {
-    const result = await fetchCanvasFromApi(trackId, token);
-    if (result.canvasUrl) return result;
-    if (result.debug?.status === 200 && result.debug.canvasesCount === 0) {
-      return { canvasUrl: null, canvasNote: "No Canvas was returned for this track." };
-    }
-  }
-  return { canvasUrl: null, canvasNote: "Spotify Canvas is temporarily unavailable. This track may still have a Canvas on Spotify." };
+// Spotify's public API has no Canvas file endpoint. Keep the response shape for old clients.
+export async function getCanvasUrl(_trackId: string): Promise<CanvasInfo> {
+  return { canvasUrl: null, canvasNote: "Open the track in Spotify on mobile to view the artist's Canvas if available." };
 }
 
 /**

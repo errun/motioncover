@@ -993,32 +993,6 @@ export default function CoverLedPage() {
     [applyImageDataUrl]
   );
 
-  const loadImageFromUrl = useCallback(
-    async (url: string) => {
-      const response = await fetch(`/api/musicled/proxy?url=${encodeURIComponent(url)}`);
-      if (!response.ok) {
-        throw new Error("Failed to download cover image");
-      }
-      const blob = await response.blob();
-      const file = new File([blob], "spotify-cover.jpg", { type: blob.type || "image/jpeg" });
-      handleImageChange(file);
-    },
-    [handleImageChange]
-  );
-
-  const loadAudioFromUrl = useCallback(
-    async (url: string) => {
-      const response = await fetch(`/api/musicled/proxy?url=${encodeURIComponent(url)}`);
-      if (!response.ok) {
-        throw new Error("Failed to download preview audio");
-      }
-      const blob = await response.blob();
-      const file = new File([blob], "spotify-preview.mp3", { type: blob.type || "audio/mpeg" });
-      handleAudioChange(file);
-    },
-    [handleAudioChange]
-  );
-
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("track");
     if (id && /^[a-zA-Z0-9]{22}$/.test(id)) setSpotifyLink("https://open.spotify.com/track/" + id);
@@ -1049,22 +1023,13 @@ export default function CoverLedPage() {
       };
 
       setSpotifyTrack(data);
-      if (data.albumArt) {
-        await loadImageFromUrl(data.albumArt);
-      }
-      if (data.previewUrl) {
-        await loadAudioFromUrl(data.previewUrl).catch(() => setSpotifyError("PREVIEW_MISSING"));
-      } else {
-        setSpotifyError("PREVIEW_MISSING");
-      }
-
       setExportPreset("spotify");
     } catch (error) {
       setSpotifyError(error instanceof Error ? error.message : "Spotify import failed.");
     } finally {
       setSpotifyLoading(false);
     }
-  }, [spotifyLink, loadAudioFromUrl, loadImageFromUrl]);
+  }, [spotifyLink]);
 
   useEffect(() => {
     if (spotifyLoading) return;
@@ -1110,7 +1075,6 @@ export default function CoverLedPage() {
           : undefined;
     const bpmToUse = bpmSource === "manual" ? bpmValue : bpmAuto;
     const exportTitle =
-      spotifyTrack?.name ||
       (audioFile?.name ? audioFile.name.replace(/\.[^/.]+$/, "").trim() : "") ||
       "export";
 
@@ -1157,7 +1121,6 @@ export default function CoverLedPage() {
     bpmValue,
     bpmAuto,
     bpmLoopInfo,
-    spotifyTrack,
   ]);
   const handlePreview = useCallback(() => {
     const player = audioPlayerRef.current;
@@ -1298,7 +1261,7 @@ export default function CoverLedPage() {
         <div>
           <h1 className="text-2xl font-bold">MusicLed</h1>
           <p className="text-zinc-400 text-sm mt-1">
-            Import a Spotify track, tune audio mapping, and export a Canvas-ready video.
+            Preview a Spotify track or animate your own image and music.
           </p>
         </div>
         <Link
@@ -1582,7 +1545,7 @@ export default function CoverLedPage() {
 
         <section className="flex-1 space-y-4">
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
-            <h2 className="text-sm font-semibold text-zinc-200">Spotify Import</h2>
+            <h2 className="text-sm font-semibold text-zinc-200">Spotify preview</h2>
             {spotifyLoading ? (
               <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs text-zinc-400">
@@ -1633,10 +1596,13 @@ export default function CoverLedPage() {
                 </button>
               </div>
             )}
-            {spotifyError === "PREVIEW_MISSING" && !spotifyLoading && (
-              <p className="text-xs text-amber-400">Cover imported. Preview unavailable. Choose an audio file to continue.</p>
-            )}
-            {spotifyError && spotifyError !== "PREVIEW_MISSING" && !spotifyLoading && (
+            {spotifyTrack && extractTrackId(spotifyLink) && <>
+              <iframe title="Spotify" className="w-full rounded-xl" height="152"
+                allow="encrypted-media; fullscreen; picture-in-picture"
+                src={"https://open.spotify.com/embed/track/" + extractTrackId(spotifyLink)} />
+              <p className="text-xs text-zinc-400">Spotify reference only. Choose your own image and audio for export. 仅供试听，请自行选择有权使用的图片与音频。</p>
+            </>}
+            {spotifyError && !spotifyLoading && (
               <p className="text-xs text-rose-400">{spotifyError}</p>
             )}
           </div>

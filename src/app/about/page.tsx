@@ -12,8 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const title = isZh ? "关于 MotionCover" : "About MotionCover";
   const description = isZh
-    ? "了解 MotionCover：Spotify Canvas 下载器与音乐可视化工具。"
-    : "Learn about MotionCover: a Spotify Canvas downloader and music visualizer tools.";
+    ? "了解 MotionCover：Spotify Canvas 制作器与音乐可视化工具。"
+    : "Learn about MotionCover: a Spotify Canvas maker and music visualizer tools.";
 
   return {
     title,
@@ -37,7 +37,7 @@ export default async function AboutPage() {
     ? [
         {
           title: "我们做什么",
-          body: "MotionCover 提供 Spotify Canvas 下载器，以及一系列音乐可视化实验工具，帮助你更高效地获取素材并进行创作。",
+          body: "MotionCover 提供 Spotify Canvas 制作器，以及一系列音乐可视化实验工具，帮助你更高效地获取素材并进行创作。",
         },
         {
           title: "我们的目标",
@@ -45,7 +45,7 @@ export default async function AboutPage() {
         },
         {
           title: "隐私优先",
-          body: "我们不做用户追踪，不展示广告，也不收集个人数据。你只需要粘贴链接，即可预览与下载。",
+          body: "Canvas 制作器在浏览器本地处理你选择的文件。搜索时会向曲库发送关键词。",
         },
         {
           title: "免责声明",
@@ -59,7 +59,7 @@ export default async function AboutPage() {
     : [
         {
           title: "What we do",
-          body: "MotionCover includes a Spotify Canvas downloader and a set of music visualizer experiments to help you collect assets and create motion designs faster.",
+          body: "MotionCover includes a Spotify Canvas maker and a set of music visualizer experiments to help you collect assets and create motion designs faster.",
         },
         {
           title: "Our mission",
@@ -67,7 +67,7 @@ export default async function AboutPage() {
         },
         {
           title: "Privacy first",
-          body: "No tracking, no ads, no personal data collection. Paste a link, preview, download, and you're done.",
+          body: "Canvas Maker processes your files in your browser. Music search sends your query to catalog providers.",
         },
         {
           title: "Disclaimer",

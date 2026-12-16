@@ -24,6 +24,10 @@ export function useTrackData(link: string): TrackDataState {
       return;
     }
 
+    let stale = false;
+    setTrackData(null);
+    setSpotifyThumbnail(null);
+    setSpotifyTitle(null);
     const fetchTrackData = async () => {
       setLoading(true);
       setError(null);
@@ -39,6 +43,7 @@ export function useTrackData(link: string): TrackDataState {
         const response = await fetch(`/api/canvas?link=${encodeURIComponent(link)}`);
         const data = await response.json();
 
+        if (stale) return;
         if (response.ok) {
           setTrackData(data);
         } else {
@@ -54,6 +59,7 @@ export function useTrackData(link: string): TrackDataState {
           });
         }
       } catch (err) {
+        if (stale) return;
         const trackId = extractTrackId(link);
         setTrackData({
           trackId: trackId || "",
@@ -66,16 +72,17 @@ export function useTrackData(link: string): TrackDataState {
           error: err instanceof Error ? err.message : "Network error",
         });
       } finally {
-        setLoading(false);
+        if (!stale) setLoading(false);
       }
     };
 
     fetchTrackData();
+    return () => { stale = true; };
   }, [link]);
 
   // 从 Spotify oEmbed 获取歌曲标题和封面
   useEffect(() => {
-    if (!trackData?.trackId) return;
+    if (!trackData?.trackId || trackData.albumArt) return;
 
     let cancelled = false;
 

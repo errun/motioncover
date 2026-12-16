@@ -43,7 +43,7 @@ export default async function FAQPage() {
         {
           question: "如何下载 Canvas？",
           answer:
-            "在下载器页面粘贴 Spotify 歌曲链接（或搜索），如果该曲目有 Canvas，就可以预览并下载。",
+            "在制作器中用自己的素材导出 MP4。原版 Canvas 可在 Spotify 手机应用内查看，本站不提供原版下载。",
         },
         {
           question: "所有歌曲都有 Canvas 吗？",
@@ -51,7 +51,7 @@ export default async function FAQPage() {
             "不是。Canvas 是可选内容，需要由艺术家或厂牌上传，因此并非每首歌都有。",
         },
         {
-          question: "下载的 Canvas 是什么格式？",
+          question: "制作器导出的文件是什么格式？",
           answer: "通常为 MP4 格式，兼容多数播放器与剪辑软件。",
         },
         {
@@ -82,7 +82,7 @@ export default async function FAQPage() {
         {
           question: "How do I download a Canvas?",
           answer:
-            "Paste a Spotify track link into the downloader (or search). If the track has a Canvas, you can preview and download it.",
+            "Export your own MP4 in Canvas Maker. Artist videos are viewable in the Spotify mobile app when available. Original files are not offered here.",
         },
         {
           question: "Do all Spotify tracks have a Canvas?",
@@ -90,7 +90,7 @@ export default async function FAQPage() {
             "No. Canvas videos are optional and must be uploaded by the artist or label, so availability varies.",
         },
         {
-          question: "What format is the Canvas downloaded in?",
+          question: "What format does Canvas Maker export?",
           answer: "Typically MP4, compatible with most players and editors.",
         },
         {

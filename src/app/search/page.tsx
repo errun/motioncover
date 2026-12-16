@@ -27,6 +27,44 @@ interface Track {
   spotifyUrl: string;
 }
 
+type Extra = {name: string; artist: string; url: string; trackId?: string};
+
+function MoreMusic() {
+  const query = useSearchParams().get("q")?.trim();
+  const locale = getLocaleFromPathname(usePathname());
+  const zh = locale === "zh";
+  const [data, setData] = useState<{wiki: Extra[]; apple: Extra[]; partial: boolean} | null>(null);
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    setData(null);
+    fetch("/api/discover?q=" + encodeURIComponent(query), {signal: controller.signal})
+      .then(async r => {
+        if (!r.ok) throw new Error();
+        const results = await r.json();
+        if (!controller.signal.aborted) setData(results);
+      })
+      .catch(() => { if (!controller.signal.aborted) setData({wiki: [], apple: [], partial: true}); });
+    return () => controller.abort();
+  }, [query]);
+  if (!query) return null;
+  if (!data) return <p role="status" className="py-6 text-white/60">{zh ? "正在查询其他曲库…" : "Checking other catalogs…"}</p>;
+  return <div className="mt-8 space-y-6">
+    {(["wiki","apple"] as const).map(source => data[source].length > 0 && <section key={source}>
+      <h2 className="font-bold text-xl mb-2">{source === "wiki" ? "Wikidata · Spotify" : "Apple Music"}</h2>
+      {source === "apple" && <p className="text-sm text-white/65 mb-4">{zh ? "核对歌手和版本后，在 Spotify 查找并将歌曲链接粘贴到上方。" : "Check the version on Spotify, then paste its track link above."}</p>}
+      {data[source].map(t => <div key={t.url} className="flex flex-wrap gap-3 items-center py-3 border-b border-white/10">
+        <div className="flex-1 min-w-[140px] break-words"><strong>{t.name}</strong><p className="text-white/65 text-sm">{t.artist}</p></div>
+        {t.trackId ? <Link href={withLocalePathname("/canvas",locale)+"?link="+t.trackId} className="text-emerald-300 text-sm">{zh ? "查看歌曲" : "View track"} →</Link> :
+          <div className="flex gap-4 text-sm"><a href={t.url} className="text-white/70 underline" rel="noopener noreferrer" target="_blank">Apple Music</a>
+          <a className="text-emerald-300" href={"https://open.spotify.com/search/"+encodeURIComponent(t.name+" "+t.artist)} target="_blank" rel="noopener noreferrer">{zh ? "在 Spotify 搜索" : "Find on Spotify"} ↗</a></div>}
+      </div>)}
+    </section>)}
+    {data.partial && <p role="status" className="text-sm text-amber-200">{zh ? "部分曲库暂不可用，可直接粘贴歌曲链接。" : "Some catalogs are unavailable. Paste a track link instead."}</p>}
+    {!data.partial && !data.wiki.length && !data.apple.length && <p>{zh ? "未找到更多结果，请尝试歌名加歌手。" : "No additional matches. Try the song and artist together."}</p>}
+  </div>;
+}
+
 function SearchContent() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -55,7 +93,7 @@ function SearchContent() {
         setResults(data);
       } catch {
         if (controller.signal.aborted) return;
-        setError(locale === "zh" ? "搜索服务暂不可用，请粘贴歌曲链接。" : "Search unavailable. Paste a Spotify track link or try again later.");
+        setError(locale === "zh" ? "搜索服务暂不可用，请粘贴歌曲链接。" : "Spotify search unavailable. See other catalogs below.");
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -67,7 +105,7 @@ function SearchContent() {
 
   if (!query) {
     return (
-      <div className="text-center py-20">
+      <div className="text-center py-6">
         <p className="text-white/70">{locale === "zh" ? "请输入歌曲、歌手或 Spotify 歌曲链接" : "Enter a song, artist or Spotify track link"}</p>
       </div>
     );
@@ -92,14 +130,14 @@ function SearchContent() {
   return (
     <div className="space-y-12">
       {results.source === "playlists" && <p className="text-sm text-amber-200">
-        {locale === "zh" ? "完整搜索暂时不可用，仅显示 Spotify 公开歌单中的匹配项。可直接粘贴歌曲链接。" :
-          "Full search unavailable. Showing matches from public Spotify playlists only. You can also paste a track link."}
+        {locale === "zh" ? "Spotify 结果来自公开歌单。下方还会显示其他曲库的匹配项。" :
+          "Spotify matches come from public playlists. Other catalogs are listed below."}
         <a className="ml-2 underline text-emerald-300" href={"https://open.spotify.com/search/" + encodeURIComponent(query)} target="_blank" rel="noopener noreferrer">
           {locale === "zh" ? "在 Spotify 搜索全部歌曲" : "Search all of Spotify"}
         </a>
       </p>}
       {!results.artists.length && !results.tracks.length && <p className="text-center text-white/70">
-        {locale === "zh" ? "没有找到匹配项，请换个关键词或粘贴歌曲链接。" : "No matches. Try another term or paste a Spotify track link."}
+        {locale === "zh" ? "Spotify 歌单中暂无匹配。" : "No matches in Spotify playlists."}
       </p>}
       {/* Artists Section */}
       {results.artists.length > 0 && (
@@ -177,6 +215,7 @@ export default function SearchPage() {
         <TrackSearch />
         <Suspense fallback={<div className="flex justify-center py-20"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#1db954]"></div></div>}>
           <SearchContent />
+          <MoreMusic />
         </Suspense>
       </main>
       <Footer />

@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const isZh = locale === "zh";
 
   return {
-    title: isZh ? "Canvas 预览与下载" : "Canvas Preview & Download",
+    title: isZh ? "在 Spotify 查看 Canvas" : "View Canvas on Spotify",
     robots: {
       index: false,
       follow: true,

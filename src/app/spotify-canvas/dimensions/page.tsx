@@ -46,13 +46,13 @@ export default async function SpotifyCanvasDimensionsPage() {
     ? "Spotify Canvas 尺寸与规格"
     : "Spotify Canvas Dimensions & Specs";
   const subtitle = isZh
-    ? "快速答案：竖屏 9:16，常见推荐 1080×1920，短循环视频（通常 3–8 秒）。"
-    : "Quick answer: vertical 9:16, commonly recommended 1080×1920, short looping video (often 3–8s).";
+    ? "快速答案：竖屏 9:16，高度 720–1080 像素，短循环视频（通常 3–8 秒）。"
+    : "Quick answer: vertical 9:16, 720–1080 pixels tall, short looping video (often 3–8s).";
 
   const rows = isZh
     ? [
         { k: "比例（Aspect Ratio）", v: "9:16（竖屏）" },
-        { k: "推荐分辨率", v: "1080×1920（常见推荐），至少保证清晰度" },
+        { k: "推荐分辨率", v: "高度 720–1080 像素，本站导出 594×1056" },
         { k: "时长（Length）", v: "短循环，常见 3–8 秒（详见时长页面）" },
         { k: "文件格式", v: "MP4（常见）" },
         { k: "视频编码", v: "H.264（常见）" },
@@ -61,7 +61,7 @@ export default async function SpotifyCanvasDimensionsPage() {
       ]
     : [
         { k: "Aspect ratio", v: "9:16 (vertical)" },
-        { k: "Recommended resolution", v: "1080×1920 is commonly recommended" },
+        { k: "Recommended resolution", v: "720–1080 px tall. Our maker exports 594×1056." },
         { k: "Length", v: "Short loop, often 3–8 seconds (see length guide)" },
         { k: "File format", v: "MP4 (common)" },
         { k: "Codec", v: "H.264 (common)" },

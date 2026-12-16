@@ -27,8 +27,8 @@ export const metadata: Metadata = {
     default: "MotionCover",
     template: "%s | MotionCover",
   },
-  description: "Download Spotify Canvas videos and explore music visualizer tools.",
-  keywords: ["Spotify Canvas", "Canvas Downloader", "Motion Cover", "Music Visualizer"],
+  description: "Make your own Spotify Canvas videos and explore music visualizer tools.",
+  keywords: ["Spotify Canvas", "Canvas Maker", "Motion Cover", "Music Visualizer"],
   authors: [{ name: "MotionCover" }],
   creator: "MotionCover",
   metadataBase: new URL(siteUrl),
@@ -38,12 +38,12 @@ export const metadata: Metadata = {
     url: siteUrl,
     siteName: "MotionCover",
     title: "MotionCover",
-    description: "Download Spotify Canvas videos and explore music visualizer tools.",
+    description: "Make your own Spotify Canvas videos and explore music visualizer tools.",
   },
   twitter: {
     card: "summary_large_image",
     title: "MotionCover",
-    description: "Download Spotify Canvas videos and explore music visualizer tools.",
+    description: "Make your own Spotify Canvas videos and explore music visualizer tools.",
   },
   robots: {
     index: true,
@@ -77,8 +77,8 @@ export default async function RootLayout({
     ...baseJsonLd,
     description:
       locale === "zh"
-        ? "下载 Spotify Canvas 循环视频，并探索音乐可视化工具。"
-        : "Download Spotify Canvas videos and explore music visualizer tools.",
+        ? "制作 Spotify Canvas 循环视频，并探索音乐可视化工具。"
+        : "Make your own Spotify Canvas videos and explore music visualizer tools.",
     inLanguage: lang,
   };
 
