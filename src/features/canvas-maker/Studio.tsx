@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep, selectFile, track } from "@/lib/metrics";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, ImagePlus, Music2, Pause, Play, Check, X, Volume2, VolumeX } from "lucide-react";
 import { demo, paint, templates, type Scene } from "./paint";
@@ -74,11 +76,13 @@ export default function Studio({zh}: {zh:boolean}) {
     return ()=>{cancelAnimationFrame(raf);source?.stop();source?.disconnect();};
   },[scene,playing,busy,seconds,sound,start,listen]);
 
-  function changed() {
+  function changed(edit = true) {
+    if (edit && art) track("result_edited");
     setMessage(""); setResult(null);
   }
   async function load(file:File, image:boolean) {
-    changed(); setLoading(true);
+    changed(false); setLoading(true);
+    const parsed = selectFile(image ? "image" : "audio");
     try {
       if (image) {
         if(!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size>25*1024*1024) throw Error();
@@ -99,7 +103,9 @@ export default function Studio({zh}: {zh:boolean}) {
         setSeconds(Math.min(seconds,Math.floor(decoded.duration)));setStart(0);
       }
       time.current=0;
+      parsed(true);
     }catch{
+      parsed(false);
       setMessage(image ? t("请选择有效的 JPG、PNG 或 WebP 图片，最大 25 MB。","Choose a valid JPG, PNG or WebP up to 25 MB.") :
         t("音频需至少 3 秒，最大 50 MB。请尝试 MP3 或 WAV。","Use a playable audio file of at least 3 seconds, up to 50 MB. Try MP3 or WAV."));
     }finally{setLoading(false);}
@@ -108,15 +114,19 @@ export default function Studio({zh}: {zh:boolean}) {
     if(!scene || job.current || loading)return;
     const controller = new AbortController();
     job.current=controller;
-    changed();setProgress(0);
+    const finish = processStep("mp4");
+    changed(false);setProgress(0);
     try {
       const blob=await encode(scene,include?sound:null,start,controller.signal,setProgress);
       controller.signal.throwIfAborted();
       const url=URL.createObjectURL(blob);
       const file="MotionCover-"+templates[preset].id+"-"+seconds+"s.mp4";
       setResult({url,file});
+      finish("succeeded");
       const a=document.createElement("a");a.href=url;a.download=file;a.click();
+      track("download_started", { operation: "mp4" });
     }catch(err) {
+      finish(controller.signal.aborted ? "cancelled" : "failed");
       if(!controller.signal.aborted)setMessage(err instanceof Error && err.message==="audio" ?
         t("此浏览器无法编码 AAC，请取消勾选音轨。","AAC is unavailable. Uncheck audio export.") :
         t("无法编码 MP4。请使用支持 H.264 的新版 Chrome 或 Edge。","MP4 encoding failed. Try a current Chrome or Edge browser with H.264 support."));
@@ -202,7 +212,7 @@ export default function Studio({zh}: {zh:boolean}) {
             <button className="w-full rounded-full bg-emerald-300 text-black font-semibold p-3 flex gap-2 justify-center items-center hover:bg-emerald-200 disabled:opacity-50" disabled={!art||loading} onClick={save}>
               <Download size={18}/>{loading?t("读取中…","Loading…"):t("导出 MP4","Export MP4")}
             </button>}
-            {result && <a className="block mt-3 text-sm text-emerald-300 underline text-center" href={result.url} download={result.file}>{t("再次下载","Download again")} · {result.file}</a>}
+            {result && <a className="block mt-3 text-sm text-emerald-300 underline text-center" onClick={()=>track("download_started", {operation:"mp4"})} href={result.url} download={result.file}>{t("再次下载","Download again")} · {result.file}</a>}
             {message && <p role="alert" className="mt-3 text-sm text-amber-200">{message}</p>}
           </div>
         </section>

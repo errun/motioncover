@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep, selectFile } from "@/lib/metrics";
+
 /**
  * 图片上传组件 - 支持拖拽和点击上传
  */
@@ -52,18 +54,21 @@ export function ImageUploader() {
   } = useParallaxStore();
 
   const processImage = useCallback(async (file: File) => {
-    // 读取文件为 base64
+    const parsed = selectFile("image");
     const reader = new FileReader();
+    reader.onerror = () => parsed(false);
 	    reader.onload = async (e) => {
 	      const base64 = e.target?.result as string;
-	      setOriginalImage(base64);
+	      parsed(true);
+        setOriginalImage(base64);
 	      setDebugInfo(null);
 	      
-	      // 生成深度图
+	      const finish = processStep("depth");
 	      setIsGeneratingDepth(true);
 	      try {
 	        const { url, method, debug, error } = await generateDepthMap(base64);
 	        setDepthMap(url);
+          finish("succeeded", method === "replicate" ? undefined : "fallback");
 	        setDepthMethod(method as "replicate" | "fallback" | "local");
 
 	        setDebugInfo({
@@ -72,7 +77,8 @@ export function ImageUploader() {
 	          error: (error as string | undefined) ?? null,
 	        });
 	      } catch (error) {
-	        console.error("Depth map generation failed:", error);
+	        finish("failed");
+          console.error("Depth map generation failed:", error);
 	        // 使用本地生成
 	        const { generateLocalDepthMap } = await import("../services/localDepthGenerator");
 	        const localDepth = await generateLocalDepthMap(base64);

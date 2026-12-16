@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep } from "@/lib/metrics";
+
 /**
  * 获取歌曲数据的 Hook
  * @module features/canvas-downloader/hooks/useTrackData
@@ -32,8 +34,10 @@ export function useTrackData(link: string): TrackDataState {
       setLoading(true);
       setError(null);
 
+      const finish = processStep("track_lookup");
       const trackId = extractTrackId(link);
       if (!trackId) {
+        finish("failed");
         setError("Invalid Spotify link");
         setLoading(false);
         return;
@@ -43,7 +47,8 @@ export function useTrackData(link: string): TrackDataState {
         const response = await fetch(`/api/canvas?link=${encodeURIComponent(link)}`);
         const data = await response.json();
 
-        if (stale) return;
+        if (stale) return finish("cancelled");
+        finish(response.ok ? "succeeded" : "failed");
         if (response.ok) {
           setTrackData(data);
         } else {
@@ -59,6 +64,7 @@ export function useTrackData(link: string): TrackDataState {
           });
         }
       } catch (err) {
+        finish(stale ? "cancelled" : "failed");
         if (stale) return;
         const trackId = extractTrackId(link);
         setTrackData({

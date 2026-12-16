@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep } from "@/lib/metrics";
+
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Link from "next/link";
@@ -272,6 +274,7 @@ export default function Cover25DPage() {
       return;
     }
 
+    const finish = processStep("ai_layers");
     setIsGeneratingLayers(true);
     setLayerError(null);
     setLayerDebug([]);
@@ -306,8 +309,9 @@ export default function Cover25DPage() {
       setBackgroundLayer(data.backgroundUrl);
       setMaskUrl(data.maskUrl);
       setLayersReady(true);
-
+      finish("succeeded");
     } catch (err) {
+      finish("failed");
       setLayerError(String(err));
     } finally {
       setIsGeneratingLayers(false);

@@ -56,7 +56,7 @@ export default async function FAQPage() {
         },
         {
           question: "这个服务免费吗？",
-          answer: "是的，免费使用，无广告与用户追踪。",
+          answer: "是的，免费使用，无广告。统计和公开介绍页的操作回放由你选择，可随时关闭。",
         },
         {
           question: "你们与 Spotify 有关联吗？",
@@ -95,7 +95,7 @@ export default async function FAQPage() {
         },
         {
           question: "Is this service free?",
-          answer: "Yes — free to use, with no ads or tracking.",
+          answer: "Yes — free to use, with no ads. Analytics and public-page recordings are optional. You can turn them off at any time.",
         },
         {
           question: "Is this affiliated with Spotify?",

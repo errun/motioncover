@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep, track } from "@/lib/metrics";
+
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Link from "next/link";
@@ -96,6 +98,7 @@ export default function ArchitectPage() {
   const isAboveThreshold = effectiveBass >= activeThreshold;
 
   const handleGenerate = async () => {
+    const finish = processStep("ai_cover");
     try {
       setIsGenerating(true);
       setError(null);
@@ -115,7 +118,9 @@ export default function ArchitectPage() {
         throw new Error(`Surgeon request failed: ${res.status} ${detail}`);
       }
       setArchitectResult(data);
+      finish("succeeded");
     } catch (err) {
+      finish("failed");
       setError(String(err));
     } finally {
       setIsGenerating(false);
@@ -124,6 +129,7 @@ export default function ArchitectPage() {
 
   const handleLayer = async () => {
     if (!architectResult?.dataUrl) return;
+    const finish = processStep("ai_layers");
 
     try {
       setIsLayering(true);
@@ -166,7 +172,9 @@ export default function ArchitectPage() {
         method: data.method,
       });
       if (data.debug) setLayerDebug(data.debug);
+      finish("succeeded");
     } catch (err) {
+      finish("failed");
       const message = String(err).includes("AbortError")
         ? `分层请求超时（${LAYER_TIMEOUT_SECONDS}s）。模型队列可能拥堵，请稍后重试或检查 REPLICATE_API_TOKEN/网络。`
         : String(err);
@@ -362,7 +370,7 @@ export default function ArchitectPage() {
                 <input
                   type="checkbox"
                   checked={audioReactive}
-                  onChange={(e) => setAudioReactive(e.target.checked)}
+                  onChange={(e) => { track("result_edited"); setAudioReactive(e.target.checked); }}
                   className="w-4 h-4 rounded border-zinc-600 bg-black"
                 />
                 <span>Enable audio reactivity</span>

@@ -45,7 +45,7 @@ export default async function AboutPage() {
         },
         {
           title: "隐私优先",
-          body: "Canvas 制作器在浏览器本地处理你选择的文件。搜索时会向曲库发送关键词。",
+          body: "Canvas 制作器在浏览器本地处理你选择的文件。搜索时会向曲库发送关键词。允许统计后，Google Analytics 会记录访问、互动时长、操作类型和耗时。Microsoft Clarity 只在指定公开介绍页记录已遮蔽的操作。可在“反馈与隐私”中撤回同意。",
         },
         {
           title: "免责声明",
@@ -67,7 +67,7 @@ export default async function AboutPage() {
         },
         {
           title: "Privacy first",
-          body: "Canvas Maker processes your files in your browser. Music search sends your query to catalog providers.",
+          body: "Canvas Maker processes your files in your browser. Music search sends your query to catalog providers. With permission, Google Analytics measures visits, engagement, actions and processing times. Microsoft Clarity records masked interactions on selected public pages only. Withdraw consent under Feedback & privacy.",
         },
         {
           title: "Disclaimer",

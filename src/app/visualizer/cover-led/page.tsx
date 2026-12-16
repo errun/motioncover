@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep, selectFile, track } from "@/lib/metrics";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CoverLedVisualizer } from "@/features/cover-led/CoverLedVisualizer";
@@ -414,6 +416,7 @@ export default function CoverLedPage() {
   }, [bpmInput, bpmValue]);
 
   const updateMapping = useCallback((key: keyof AudioMappingConfig, value: number) => {
+    track("result_edited");
     setMapping((prev) => {
       const next = { ...prev, [key]: value };
       mappingRef.current = next;
@@ -752,6 +755,7 @@ export default function CoverLedPage() {
 
   const handleAudioUpload = useCallback(
     (file: File) => {
+      const parsed = selectFile("audio");
       setAudioUploading(true);
       setAudioUploadProgress(0);
       let failed = false;
@@ -766,6 +770,7 @@ export default function CoverLedPage() {
         setAudioUploadProgress(0);
       };
       reader.onloadend = () => {
+        parsed(!failed && !reader.error);
         setAudioUploading(false);
         setAudioUploadProgress(failed ? 0 : 100);
         if (!failed) {
@@ -965,6 +970,7 @@ export default function CoverLedPage() {
   const handleImageUpload = useCallback(
     (file: File) => {
       setImageFileName(file.name);
+      const parsed = selectFile("image");
       setImageUploading(true);
       setImageUploadProgress(0);
       let failed = false;
@@ -985,6 +991,7 @@ export default function CoverLedPage() {
         setImageUploadProgress(0);
       };
       reader.onloadend = () => {
+        parsed(!failed && !reader.error);
         setImageUploading(false);
         setImageUploadProgress(failed ? 0 : 100);
       };
@@ -1006,6 +1013,7 @@ export default function CoverLedPage() {
       return;
     }
     lastSpotifyLinkRef.current = link;
+    const finish = processStep("spotify_import");
     setSpotifyLoading(true);
     setSpotifyError(null);
     setSpotifyTrack(null);
@@ -1023,8 +1031,10 @@ export default function CoverLedPage() {
       };
 
       setSpotifyTrack(data);
+      finish("succeeded");
       setExportPreset("spotify");
     } catch (error) {
+      finish("failed");
       setSpotifyError(error instanceof Error ? error.message : "Spotify import failed.");
     } finally {
       setSpotifyLoading(false);
@@ -1056,6 +1066,7 @@ export default function CoverLedPage() {
 
     if (activeExport.current) return;
     const controller = new AbortController();
+    const finish = processStep("mp4");
     activeExport.current = controller;
     setDownload(null);
     setExportStatus("running");
@@ -1096,11 +1107,14 @@ export default function CoverLedPage() {
       const name = exportTitle + "-" + width + "x" + height + ".mp4";
       setDownload({ url, name });
       setExportStatus("done");
+      finish("succeeded");
       const link = document.createElement("a");
       link.href = url;
       link.download = name;
       link.click();
+      track("download_started", { operation: "mp4" });
     } catch (error) {
+      finish(controller.signal.aborted ? "cancelled" : "failed");
       if (controller.signal.aborted) setExportStatus("idle");
       else {
         setExportStatus("error");
@@ -2228,7 +2242,7 @@ export default function CoverLedPage() {
 
             {exporting && <button type="button" onClick={() => activeExport.current?.abort()}
               className="text-sm text-zinc-300 underline">Cancel export</button>}
-            {download && <a href={download.url} download={download.name}
+            {download && <a onClick={() => track("download_started", { operation: "mp4" })} href={download.url} download={download.name}
               className="block break-all text-sm text-emerald-300 underline">Download MP4 · {download.name}</a>}
           </div>
         </section>

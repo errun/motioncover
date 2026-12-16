@@ -18,6 +18,7 @@ const ROUTES: string[] = [
   "/faq",
   "/charts",
   "/governors-ball-2026-lineup",
+  "/visualizer/cover-led",
   "/visualizer/cover-25d",
   "/visualizer/architect",
 ];
@@ -25,15 +26,15 @@ const ROUTES: string[] = [
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
 
-  return ROUTES.map((pathname) => {
+  return ROUTES.flatMap((pathname): MetadataRoute.Sitemap => {
     const enUrl = `${baseUrl}${withLocalePathname(pathname, "en")}`;
     const zhUrl = `${baseUrl}${withLocalePathname(pathname, "zh")}`;
 
     const isHome = pathname === "/";
     const isSpotifyCanvas = pathname === "/spotify-canvas";
 
-    return {
-      url: enUrl,
+    return [enUrl, zhUrl].map((url): MetadataRoute.Sitemap[number] => ({
+      url,
       lastModified: now,
       changeFrequency: isHome ? "weekly" : isSpotifyCanvas ? "weekly" : "monthly",
       priority: isHome ? 1 : isSpotifyCanvas ? 0.9 : 0.7,
@@ -43,6 +44,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
           "zh-CN": zhUrl,
         },
       },
-    };
+    }));
   });
 }

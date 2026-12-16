@@ -1,5 +1,7 @@
 "use client";
 
+import { processStep } from "@/lib/metrics";
+
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 import TrackSearch from "@/components/TrackSearch";
@@ -37,14 +39,20 @@ function MoreMusic() {
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
+    const finish = processStep("extra_catalogs");
     setData(null);
     fetch("/api/discover?q=" + encodeURIComponent(query), {signal: controller.signal})
       .then(async r => {
         if (!r.ok) throw new Error();
         const results = await r.json();
-        if (!controller.signal.aborted) setData(results);
+        if (controller.signal.aborted) return finish("cancelled");
+        setData(results);
+        finish("succeeded", results.partial ? "partial" : results.wiki.length || results.apple.length ? "found" : "empty");
       })
-      .catch(() => { if (!controller.signal.aborted) setData({wiki: [], apple: [], partial: true}); });
+      .catch(() => {
+        finish(controller.signal.aborted ? "cancelled" : "failed");
+        if (!controller.signal.aborted) setData({wiki: [], apple: [], partial: true});
+      });
     return () => controller.abort();
   }, [query]);
   if (!query) return null;
@@ -82,6 +90,7 @@ function SearchContent() {
 
     const controller = new AbortController();
     const fetchResults = async () => {
+      const finish = processStep("catalog_search");
       setLoading(true);
       setError(null);
       try {
@@ -90,8 +99,11 @@ function SearchContent() {
           throw new Error("Search failed");
         }
         const data = await response.json();
+        if (controller.signal.aborted) return finish("cancelled");
         setResults(data);
+        finish("succeeded", data.tracks?.length || data.artists?.length ? "found" : "empty");
       } catch {
+        finish(controller.signal.aborted ? "cancelled" : "failed");
         if (controller.signal.aborted) return;
         setError(locale === "zh" ? "搜索服务暂不可用，请粘贴歌曲链接。" : "Spotify search unavailable. See other catalogs below.");
       } finally {

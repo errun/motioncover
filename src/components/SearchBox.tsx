@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { parseSpotifyInput } from "@/features/spotify-core";
 import { getLocaleFromPathname, withLocalePathname } from "@/i18n/routing";
 
 export default function SearchBox() {
   const [query, setQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
   const pathname = usePathname();
   const locale = getLocaleFromPathname(pathname);
 
@@ -23,24 +22,24 @@ export default function SearchBox() {
 
     if (parsed.type === 'track' && parsed.id) {
       // 直接跳转到 canvas 页面
-      router.push(
+      window.location.assign(
         `${withLocalePathname("/canvas", locale)}?link=${encodeURIComponent(
           query.trim(),
         )}`,
       );
     } else if (parsed.type === 'artist' && parsed.id) {
       // 艺术家页面
-      router.push(withLocalePathname(`/artist/${parsed.id}`, locale));
+      window.location.assign(withLocalePathname(`/artist/${parsed.id}`, locale));
     } else if (parsed.type === 'search') {
       // 搜索查询
-      router.push(
+      window.location.assign(
         `${withLocalePathname("/search", locale)}?q=${encodeURIComponent(
           query.trim(),
         )}`,
       );
     } else {
       // 其他 Spotify 链接，尝试作为 track 处理
-      router.push(
+      window.location.assign(
         `${withLocalePathname("/canvas", locale)}?link=${encodeURIComponent(
           query.trim(),
         )}`,
@@ -53,7 +52,7 @@ export default function SearchBox() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-2xl mx-auto">
+    <form data-clarity-mask="true" onSubmit={handleSubmit} className="w-full max-w-2xl mx-auto">
       <div className="relative">
 	        <div className="flex items-stretch bg-white rounded-full overflow-hidden shadow-lg">
           <input

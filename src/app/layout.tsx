@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Space_Mono } from "next/font/google";
 import { getRequestLocale } from "@/i18n/server";
 import { localeToLang } from "@/i18n/routing";
+import SiteControls from "@/components/SiteControls";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -31,6 +32,7 @@ export const metadata: Metadata = {
   keywords: ["Spotify Canvas", "Canvas Maker", "Motion Cover", "Music Visualizer"],
   authors: [{ name: "MotionCover" }],
   creator: "MotionCover",
+  referrer: "strict-origin",
   metadataBase: new URL(siteUrl),
   openGraph: {
     type: "website",
@@ -94,6 +96,7 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${spaceMono.variable} antialiased`}
       >
         {children}
+        <SiteControls />
       </body>
     </html>
   );

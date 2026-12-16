@@ -1,3 +1,5 @@
+import { processStep, track } from "@/lib/metrics";
+
 /**
  * Canvas 下载工具函数
  * @module features/canvas-downloader/utils/downloadHelper
@@ -27,9 +29,11 @@ export async function downloadCanvas(
   artist: string,
   title: string
 ): Promise<{ success: boolean; error?: string }> {
+  const finish = processStep("canvas_download");
   try {
     const response = await fetch("/api/musicled/proxy?url=" + encodeURIComponent(canvasUrl));
     if (!response.ok || !response.headers.get("content-type")?.startsWith("video/mp4")) {
+      finish("failed");
       return { success: false, error: "Download failed" };
     }
 
@@ -40,11 +44,14 @@ export async function downloadCanvas(
     a.download = generateSafeFilename(artist, title);
     document.body.appendChild(a);
     a.click();
+    finish("succeeded");
+    track("download_started", { operation: "canvas_download" });
     a.remove();
     window.URL.revokeObjectURL(url);
     
     return { success: true };
   } catch (e) {
+    finish("failed");
     console.error("Canvas download error", e);
     return { 
       success: false, 
