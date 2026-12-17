@@ -73,6 +73,11 @@ export default async function SpotifyCanvasGuidePage() {
           href: "/spotify-canvas/maker",
         },
         {
+          title: "视频检查与转换",
+          desc: "检查视频尺寸与时长，修复后下载 MP4。",
+          href: "/spotify-canvas/checker",
+        },
+        {
           title: "查看原版 Canvas",
           desc: "在 Spotify 上观看，或导出自己的作品。",
           href: "/spotify-canvas/download",
@@ -98,6 +103,11 @@ export default async function SpotifyCanvasGuidePage() {
           title: "Maker / Creator",
           desc: "Create your own loop with six free templates.",
           href: "/spotify-canvas/maker",
+        },
+        {
+          title: "Canvas Checker & Converter",
+          desc: "Check a video, fix its dimensions and export an MP4.",
+          href: "/spotify-canvas/checker",
         },
         {
           title: "Watch an original Canvas",

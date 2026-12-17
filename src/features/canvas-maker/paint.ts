@@ -1,3 +1,4 @@
+import type { BrushLayer } from "./motion";
 export const templates = [
   {id:"breathe",zh:"呼吸",en:"Breathe"},
   {id:"zoom",zh:"缩放",en:"Zoom"},
@@ -7,7 +8,11 @@ export const templates = [
   {id:"depth",zh:"3D 景深",en:"3D Depth"},
 ];
 export type Scene = {
-  art: HTMLCanvasElement; seconds: number; strength: number; preset: number; pulse: number[];
+  art: HTMLCanvasElement;
+  portrait: HTMLCanvasElement;
+  fit: boolean;
+  brush: BrushLayer | null;
+  seconds: number; strength: number; preset: number; pulse: number[];
 };
 type Ctx = CanvasRenderingContext2D;
 const tau = 2 * Math.PI;
@@ -98,16 +103,23 @@ export function paint(g:Ctx, scene:Scene, fraction:number) {
   const {art, strength:k, preset, pulse}=scene;
   const t=tau*fraction;
   const beat=pulse[Math.floor(fraction*pulse.length)] ?? 0;
+  if (scene.brush) {
+    scene.brush.render(g,t,k,beat);
+    return;
+  }
   const swell=(1-c(t*2))*.5;
   const energy=k*(.55*swell+.45*beat);
   g.save();g.setTransform(g.canvas.width/594,0,0,g.canvas.height/1056,g.canvas.width/2,g.canvas.height/2);
   g.fillStyle="#101018";g.fillRect(-297,-528,594,1056);
   g.imageSmoothingEnabled=true;
   if(preset===1){
-    const scale=1+k*(.24*(1-c(t))+.08*beat);
-    g.scale(scale,scale);cover(g,art,594,1056);
+    const scale=scene.fit ? 1-k*.11*(1-c(t)) : 1+k*(.24*(1-c(t))+.08*beat);
+    g.scale(scale,scale);cover(g,scene.portrait,594,1056);
   } else {
-    g.save();g.translate(-14*s(t)*k,12*c(t)*k);cover(g,art,648,1152);g.restore();
+    if (scene.fit) cover(g,scene.portrait,594,1056);
+    else {
+      g.save();g.translate(-14*s(t)*k,12*c(t)*k);cover(g,scene.portrait,648,1152);g.restore();
+    }
     if(preset===0 || preset===4 || preset===5){
       g.fillStyle="rgba(9,8,26,.66)";g.fillRect(-297,-528,594,1056);
       halo(g,0,0,430,"#9663bd82");
@@ -140,14 +152,14 @@ export function paint(g:Ctx, scene:Scene, fraction:number) {
     } else if(preset===4){
       g.translate(36,-124);const z=.94+.08*energy;g.scale(z,z);
       record(g,art,t+k*.25*s(t*2));
-      g.translate(-92,244);g.rotate(-.12);sleeve(g,art,360);
+      g.translate(-92,244);g.rotate(scene.fit?0:-.12);sleeve(g,art,360);
     } else {
       const angle=.65*k*s(t);
       for(const side of [-1,1]){
         g.globalAlpha=.35;plane(g,art,295,-angle*.65,side*248-55*k*s(t),-78*c(t));
       }
       g.globalAlpha=1;
-      plane(g,art,390+50*energy,angle,48*k*s(t),40*k*c(t));
+      plane(g,art,scene.fit ? 350+25*energy : 390+50*energy,angle,(scene.fit?24:48)*k*s(t),40*k*c(t));
     }
   }
   g.restore();

@@ -15,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
     ? "免费 Spotify Canvas 制作器 · 六款模板"
     : "Free Spotify Canvas Maker · 6 Animated Templates";
   const description = isZh
-    ? "上传图片与音乐，使用六款免费模板制作 3–8 秒的竖屏循环视频，在浏览器本地导出 MP4。"
-    : "Create a 3–8 second animated vertical MP4 from your own art and music with six free templates. No uploads to a server.";
+    ? "上传图片与音乐，使用六款免费模板或局部动态画笔制作 3–8 秒的竖屏循环视频，在浏览器本地导出 MP4。"
+    : "Create a 3–8 second animated vertical MP4 from your own art and music with six free templates or a local motion brush. No uploads to a server.";
 
   return {
     title,

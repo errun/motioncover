@@ -124,6 +124,9 @@ export default async function SpotifyCanvasDimensionsPage() {
           </ul>
         </section>
 
+        <Link href={withLocalePathname("/spotify-canvas/checker", locale)} className="inline-block mt-6 text-emerald-300 underline">
+          {isZh ? "免费检查并修复我的视频" : "Check and fix my video for free"} →
+        </Link>
         <p className="mt-8 text-xs text-white/50 leading-relaxed">
           {isZh
             ? "说明：不同账号/地区/产品版本可能存在差异，最终以 Spotify for Artists 上传界面的提示为准。"

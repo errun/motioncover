@@ -2,16 +2,16 @@ const measurement = "G-DT8NFE95MX";
 const replay = "ztyjkmch8m";
 const routes = ["", "about", "faq", "charts", "governors-ball-2026-lineup", "spotify-canvas",
   "spotify-canvas/download", "spotify-canvas/length", "spotify-canvas/dimensions",
-  "spotify-canvas/maker", "canvas", "search", "random", "studio", "visualizer",
+  "spotify-canvas/maker", "spotify-canvas/checker", "canvas", "search", "random", "studio", "visualizer",
   "visualizer/cover-led", "visualizer/cover-25d", "visualizer/architect",
   "visualizer/cockpit", "visualizer/effects", "visualizer/parallax"];
-type Action = "mp4" | "spotify_import" | "catalog_search" | "extra_catalogs" | "track_lookup" | "canvas_download" |
+type Action = "video_check" | "video_convert" | "brush_export" | "mp4" | "spotify_import" | "catalog_search" | "extra_catalogs" | "track_lookup" | "canvas_download" |
   "ai_cover" | "ai_layers" | "depth";
 type Fields = {
   operation?: Action;
-  media_type?: "audio" | "image";
+  media_type?: "audio" | "image" | "video";
   duration_ms?: number;
-  result_type?: "empty" | "found" | "fallback" | "partial";
+  result_type?: "empty" | "found" | "fallback" | "partial" | "valid" | "needs_fix";
   channel?: "email" | "form";
 };
 type EventName = "page_view" | "tool_opened" | "file_selected" | "file_parsed" | "file_failed" |
@@ -82,7 +82,7 @@ export function pageView() {
   gtag("set", { ...info, page_referrer: previous || referrer() });
   previous = info.page_location;
   track("page_view");
-  if (/^(visualizer|spotify_canvas_maker|search|canvas|studio)/.test(info.tool)) track("tool_opened");
+  if (/^(visualizer|spotify_canvas_checker|spotify_canvas_maker|search|canvas|studio)/.test(info.tool)) track("tool_opened");
 }
 
 function publicPage(url: URL) {
@@ -159,7 +159,7 @@ function timing(started: number) {
   return Math.round(performance.now() - started);
 }
 
-export function selectFile(media_type: "audio" | "image") {
+export function selectFile(media_type: "audio" | "image" | "video") {
   if (!active) return () => {};
   const start = performance.now();
   track("file_selected", { media_type });

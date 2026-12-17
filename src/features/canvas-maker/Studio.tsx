@@ -4,6 +4,10 @@ import { processStep, selectFile, track } from "@/lib/metrics";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, ImagePlus, Music2, Pause, Play, Check, X, Volume2, VolumeX } from "lucide-react";
+import { ToolTabs, FrameControls, Pan, pill, group } from "./Tools";
+import { centered, compose, type Framing } from "./framing";
+import { brushLayer, type Stroke } from "./motion";
+import { BrushControls, initialBrush, Mask } from "./Brush";
 import { demo, paint, templates, type Scene } from "./paint";
 import { decode, encode, envelope, width, height } from "./encode";
 
@@ -27,6 +31,10 @@ export default function Studio({zh}: {zh:boolean}) {
   const [seconds,setSeconds] = useState(8);
   const [start,setStart] = useState(0);
   const [strength,setStrength] = useState(65);
+  const [frame,setFrame] = useState(centered);
+  const [local,setLocal] = useState(false);
+  const [brush,setBrush] = useState(initialBrush);
+  const [strokes,setStrokes] = useState<Stroke[]>([]);
   const [preset,setPreset] = useState(0);
   const [playing,setPlaying] = useState(true);
   const [listen,setListen] = useState(false);
@@ -37,7 +45,17 @@ export default function Studio({zh}: {zh:boolean}) {
   const [result,setResult] = useState<{url:string;file:string} | null>(null);
   const busy = progress !== null;
   const pulse = useMemo(()=>envelope(sound,start,seconds),[sound,start,seconds]);
-  const scene = useMemo(()=>art && ({art,seconds,strength:strength/100,preset,pulse}),[art,seconds,strength,preset,pulse]);
+  const portrait = useMemo(()=>art && compose(art,frame,width,height),[art,frame]);
+  const square = useMemo(()=>art && compose(art,frame,720,720),[art,frame]);
+  const mask = useMemo(()=>local && portrait ? brushLayer(portrait,strokes,brush.effect,brush.angle) : null,
+    [portrait,local,strokes,brush.effect,brush.angle]);
+  const scene = useMemo(()=>square && portrait && ({
+    art:square,portrait,fit:frame.fit,brush:mask,seconds,strength:strength/100,preset,pulse
+  }),[square,portrait,frame.fit,mask,seconds,strength,preset,pulse]);
+  const operation = local ? "brush_export" : "mp4";
+  function reframe(value:Framing) { changed();setFrame(value); }
+  function redraw(next:Stroke[]) { changed();setStrokes(next); }
+  const brushProps={zh,strokes,options:brush,change:redraw};
   const maxSeconds = sound ? Math.min(8,Math.floor(sound.duration)) : 8;
   const lastStart = sound ? Math.max(0,Math.floor((sound.duration-seconds)*10)/10) : 0;
   const time = useRef(0);
@@ -94,6 +112,7 @@ export default function Studio({zh}: {zh:boolean}) {
           target.height = Math.max(1,Math.round(bitmap.height*scale));
           target.getContext("2d")!.drawImage(bitmap,0,0,target.width,target.height);
           setArt(target);setName(file.name);
+          setFrame(centered);setStrokes([]);setBrush(initialBrush);
         } finally {bitmap.close();}
       } else {
         if(file.size>50*1024*1024)throw Error();
@@ -111,20 +130,20 @@ export default function Studio({zh}: {zh:boolean}) {
     }finally{setLoading(false);}
   }
   async function save() {
-    if(!scene || job.current || loading)return;
+    if(!scene || job.current || loading || mask?.empty)return;
     const controller = new AbortController();
     job.current=controller;
-    const finish = processStep("mp4");
+    const finish = processStep(operation);
     changed(false);setProgress(0);
     try {
       const blob=await encode(scene,include?sound:null,start,controller.signal,setProgress);
       controller.signal.throwIfAborted();
       const url=URL.createObjectURL(blob);
-      const file="MotionCover-"+templates[preset].id+"-"+seconds+"s.mp4";
+      const file="MotionCover-"+(local?brush.effect:templates[preset].id)+"-"+seconds+"s.mp4";
       setResult({url,file});
       finish("succeeded");
       const a=document.createElement("a");a.href=url;a.download=file;a.click();
-      track("download_started", { operation: "mp4" });
+      track("download_started", { operation });
     }catch(err) {
       finish(controller.signal.aborted ? "cancelled" : "failed");
       if(!controller.signal.aborted)setMessage(err instanceof Error && err.message==="audio" ?
@@ -133,20 +152,26 @@ export default function Studio({zh}: {zh:boolean}) {
     }finally{job.current=null;setProgress(null);}
   }
   const controls = "flex items-center gap-3 rounded-xl bg-white/[.045] border border-white/10 p-3 min-w-0 cursor-pointer hover:bg-white/10 focus-within:ring-2 focus-within:ring-emerald-300";
-  return <main className="min-h-screen bg-[#0c0d11] px-4 pt-24 sm:pt-28 pb-16 text-white">
+  return <main className="min-h-screen bg-[#0c0d11] px-4 pt-24 sm:pt-28 pb-24 text-white">
     <div className="mx-auto max-w-[1000px]">
+      <ToolTabs zh={zh}/>
       <div className="flex items-center gap-3 mb-2">
         <h1 className="font-semibold tracking-tight text-2xl sm:text-4xl">{t("Spotify Canvas 制作器","Spotify Canvas Maker")}</h1>
         <span className="rounded-full px-2 py-1 bg-emerald-400/10 text-emerald-300 text-xs">{t("免费","Free")}</span>
       </div>
       <p className="text-sm text-zinc-400 mb-6">{t("仅使用你有权使用的素材。图片和音频留在浏览器中。","Use media you have rights to. Your files stay in this browser.")}</p>
       <div className="grid items-start gap-5 md:grid-cols-[minmax(270px,0.83fr)_1.17fr]">
-        <section className="rounded-3xl p-4 bg-[#17181e] border border-white/10 md:sticky md:top-24">
-          <div className="relative overflow-hidden rounded-2xl mx-auto max-h-[min(60vh,565px)] max-md:max-h-[40vh] aspect-[9/16]">
+        <section className={"rounded-3xl p-4 bg-[#17181e] border border-white/10 md:sticky md:top-24 "+
+          (local?"max-md:sticky max-md:top-20 max-md:z-20 max-md:p-2 max-md:shadow-xl":"")}>
+          <div className={"relative overflow-hidden rounded-2xl mx-auto max-h-[min(60vh,565px)] aspect-[9/16] "+
+            (local?"max-md:max-h-[30dvh]":"max-md:max-h-[40vh]")}>
             <canvas ref={canvas} width={width} height={height} aria-label={t("动态预览","Loop preview")} className="h-full w-full"/>
-            {!name && <span className="absolute top-3 left-3 text-[11px] text-white bg-black/50 px-2 py-1 rounded-lg">{t("示例","Demo")}</span>}
+            {art && !busy && !loading && (local && brush.mode!=="position"
+              ? <Mask {...brushProps}/>
+              : <Pan zh={zh} media={art} frame={frame} change={reframe} aspect={!local && [0,4,5].includes(preset)?1:9/16}/>)}
+            {!name && <span className="pointer-events-none absolute top-3 left-3 text-[11px] text-white bg-black/50 px-2 py-1 rounded-lg">{t("示例","Demo")}</span>}
           </div>
-          <div className="flex gap-3 items-center mt-4">
+          <div className="flex gap-3 items-center mt-2 md:mt-4">
             <button className="p-2 bg-white/10 rounded-full" disabled={busy} aria-label={playing?t("暂停","Pause"):t("播放","Play")} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={16}/>:<Play size={16}/>}</button>
             <div className="flex-1 h-1 rounded-full bg-white/15 overflow-hidden"><div ref={bar} className="bg-emerald-300 h-full"/></div>
             <span className="text-xs tabular-nums text-zinc-300">{seconds}s</span>
@@ -179,7 +204,14 @@ export default function Studio({zh}: {zh:boolean}) {
                 <button className="p-2 inline-flex items-center gap-1" onClick={()=>{changed();setSound(null);setSong("");setStart(0);setListen(false);setInclude(false);}}><X size={14}/>{t("移除音乐","Remove audio")}</button>
               </div>}
             </div>
-            <div>
+            <div className={group}>
+              <button className={pill} aria-pressed={!local} onClick={()=>{changed();setLocal(false);}}>{t("六款模板","Templates")}</button>
+              <button className={pill} aria-pressed={local} onClick={()=>{changed();setLocal(true);}}>{t("局部动态画笔","Motion brush")}</button>
+            </div>
+            {local?<BrushControls {...brushProps} set={value=>{
+              if(value.effect!==brush.effect || value.angle!==brush.angle)changed();
+              setBrush(value);
+            }}/>:<div>
               <h2 className="text-sm font-semibold mb-3">{t("选择动效","Motion template")}</h2>
               <div className="grid grid-cols-3 gap-2">
                 {templates.map((effect,i)=><button key={effect.id} data-template={effect.id} aria-pressed={preset===i}
@@ -190,7 +222,8 @@ export default function Studio({zh}: {zh:boolean}) {
                   {preset===i && <Check className="absolute right-1 top-1 bg-emerald-300 text-black rounded-full p-0.5" size={16}/>}
                 </button>)}
               </div>
-            </div>
+            </div>}
+            <FrameControls zh={zh} frame={frame} change={reframe}/>
             <div className="grid grid-cols-2 gap-6 text-sm">
               <label>{t("时长","Duration")} · {seconds}s
                 <input aria-label={t("时长","Duration")} className="mt-2 block w-full accent-emerald-300" type="range" min="3" max={maxSeconds} step="1" value={seconds} onChange={e=>{
@@ -209,10 +242,10 @@ export default function Studio({zh}: {zh:boolean}) {
           </fieldset>
           <div aria-live="polite" className="mt-4">
             {busy?<button className="w-full p-3 rounded-full bg-zinc-700" onClick={()=>job.current?.abort()}>{progress}% · {t("取消导出","Cancel export")}</button>:
-            <button className="w-full rounded-full bg-emerald-300 text-black font-semibold p-3 flex gap-2 justify-center items-center hover:bg-emerald-200 disabled:opacity-50" disabled={!art||loading} onClick={save}>
-              <Download size={18}/>{loading?t("读取中…","Loading…"):t("导出 MP4","Export MP4")}
+            <button className="w-full rounded-full bg-emerald-300 text-black font-semibold p-3 flex gap-2 justify-center items-center hover:bg-emerald-200 disabled:opacity-50" disabled={!art||loading||mask?.empty} onClick={save}>
+              <Download size={18}/>{loading?t("读取中…","Loading…"):mask?.empty?t("请先涂抹选区","Paint an area first"):t("导出 MP4","Export MP4")}
             </button>}
-            {result && <a className="block mt-3 text-sm text-emerald-300 underline text-center" onClick={()=>track("download_started", {operation:"mp4"})} href={result.url} download={result.file}>{t("再次下载","Download again")} · {result.file}</a>}
+            {result && <a className="block mt-3 text-sm text-emerald-300 underline text-center" onClick={()=>track("download_started", {operation})} href={result.url} download={result.file}>{t("再次下载","Download again")} · {result.file}</a>}
             {message && <p role="alert" className="mt-3 text-sm text-amber-200">{message}</p>}
           </div>
         </section>

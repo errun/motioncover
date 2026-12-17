@@ -13,6 +13,7 @@ const ROUTES: string[] = [
   "/spotify-canvas/dimensions",
   "/spotify-canvas/length",
   "/spotify-canvas/maker",
+  "/spotify-canvas/checker",
   "/spotify-canvas/download",
   "/about",
   "/faq",

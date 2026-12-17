@@ -33,12 +33,18 @@ export function envelope(audio: AudioBuffer | null, start: number, seconds: numb
 
 export async function encode(scene: Scene, sound: AudioBuffer | null, start: number,
   signal: AbortSignal, progress: (value: number) => void) {
+  return encodeFrames(scene.seconds, sound, start, signal, progress, (ctx,t) => paint(ctx, scene, t), scene.brush ? 6_400_000 : 3_600_000);
+}
+
+export async function encodeFrames(seconds: number, sound: AudioBuffer | null, start: number,
+  signal: AbortSignal, progress: (value:number) => void,
+  draw: (ctx:CanvasRenderingContext2D, fraction:number)=>void | Promise<void>, bitrate=3_600_000) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", {alpha:false})!;
   const videoConfig: VideoEncoderConfig = {
-    codec:"avc1.420028", width, height, framerate:fps, bitrate:3_600_000, avc:{format:"avc"}
+    codec:"avc1.420028", width, height, framerate:fps, bitrate, avc:{format:"avc"}
   };
   if (!window.VideoEncoder || !(await VideoEncoder.isConfigSupported(videoConfig)).supported) throw Error("video");
   const channels = Math.min(sound?.numberOfChannels ?? 1, 2);
@@ -55,7 +61,7 @@ export async function encode(scene: Scene, sound: AudioBuffer | null, start: num
   const check = () => { signal.throwIfAborted(); if (failure) throw failure; };
   const video = new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error});
   const audio = sound ? new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error}) : null;
-  const frames = scene.seconds * fps;
+  const frames = Math.round(seconds * fps);
   const stamp = (i: number) => Math.round(i * 1e6 / fps);
   let sample = 0;
   try {
@@ -68,7 +74,7 @@ export async function encode(scene: Scene, sound: AudioBuffer | null, start: num
         check();
       }
       while (audio && sound && sample < (i + 1) * rate / fps) {
-        const size = Math.min(1024, scene.seconds * rate - sample);
+        const size = Math.min(1024, seconds * rate - sample);
         const data = new Float32Array(size * channels);
         for (let ch = 0; ch < channels; ch++) {
           sound.copyFromChannel(data.subarray(ch * size, (ch + 1) * size), ch, Math.round(start * rate) + sample);
@@ -78,7 +84,8 @@ export async function encode(scene: Scene, sound: AudioBuffer | null, start: num
         try { audio.encode(chunk); } finally { chunk.close(); }
         sample += size;
       }
-      paint(ctx,scene,i / frames);
+      await draw(ctx,i / frames);
+      check();
       const frame = new VideoFrame(canvas,{timestamp:stamp(i),duration:stamp(i+1)-stamp(i)});
       try { video.encode(frame,{keyFrame:i % 60 === 0}); } finally { frame.close(); }
       if (i % 4 === 0) {

@@ -58,6 +58,11 @@ export default async function Home() {
             href: "/spotify-canvas/maker", accent: "emerald", cta: "开始制作",
           },
           {
+            id: "checker", pill: "免费", pillText: "Spotify Canvas",
+            title: "视频检查与转换", desc: "检查视频规格，调整比例、截取片段并导出 3–8 秒无声循环。",
+            href: "/spotify-canvas/checker", accent: "sky", cta: "检查视频",
+          },
+          {
             id: "tool-1",
             pill: "功能 1",
             pillText: "封面 2.5D 视差",
@@ -94,6 +99,11 @@ export default async function Home() {
             id: "maker", pill: "FREE", pillText: "Spotify Canvas",
             title: "Spotify Canvas Maker", desc: "Create a 3–8 second loop with your artwork and music. Six templates and local MP4 export.",
             href: "/spotify-canvas/maker", accent: "emerald", cta: "Create a Canvas",
+          },
+          {
+            id: "checker", pill: "FREE", pillText: "Spotify Canvas",
+            title: "Canvas Checker & Converter", desc: "Check your video, fix the ratio and trim a 3–8 second loop.",
+            href: "/spotify-canvas/checker", accent: "sky", cta: "Check a video",
           },
           {
             id: "tool-1",
