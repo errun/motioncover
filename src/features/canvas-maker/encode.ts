@@ -4,6 +4,7 @@ import { paint, type Scene } from "./paint";
 export const fps = 30;
 export const width = 594;
 export const height = 1056;
+export const brushBitrate = 6_400_000;
 export const rate = 48000;
 
 // Decode locally and select precisely the same samples for analysis and export.
@@ -33,7 +34,7 @@ export function envelope(audio: AudioBuffer | null, start: number, seconds: numb
 
 export async function encode(scene: Scene, sound: AudioBuffer | null, start: number,
   signal: AbortSignal, progress: (value: number) => void) {
-  return encodeFrames(scene.seconds, sound, start, signal, progress, (ctx,t) => paint(ctx, scene, t), scene.brush ? 6_400_000 : 3_600_000);
+  return encodeFrames(scene.seconds, sound, start, signal, progress, (ctx,t) => paint(ctx, scene, t), scene.brush ? brushBitrate : 3_600_000);
 }
 
 export async function encodeFrames(seconds: number, sound: AudioBuffer | null, start: number,
@@ -46,7 +47,7 @@ export async function encodeFrames(seconds: number, sound: AudioBuffer | null, s
   const videoConfig: VideoEncoderConfig = {
     codec:"avc1.420028", width, height, framerate:fps, bitrate, avc:{format:"avc"}
   };
-  if (!window.VideoEncoder || !(await VideoEncoder.isConfigSupported(videoConfig)).supported) throw Error("video");
+  if (!window.VideoFrame || !window.VideoEncoder || !(await VideoEncoder.isConfigSupported(videoConfig)).supported) throw Error("video");
   const channels = Math.min(sound?.numberOfChannels ?? 1, 2);
   const audioConfig = {codec:"mp4a.40.2", numberOfChannels:channels, sampleRate:rate, bitrate:128000};
   if (sound && (!window.AudioEncoder || !(await AudioEncoder.isConfigSupported(audioConfig)).supported)) throw Error("audio");

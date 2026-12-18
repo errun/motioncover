@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, Clapperboard, Download, Pause, Play, Upload, X } from "lucide-react";
 import { processStep, selectFile, track } from "@/lib/metrics";
+import { Capability, useCapability } from "./Capability";
 import { width, height } from "./encode";
 import { centered, drawFrame, type Framing } from "./framing";
 import { convert, inspect, readClip, release, seek, sourceTime, type Clip, type Trim } from "./video";
@@ -12,6 +13,9 @@ const initial:Trim={seconds:8,start:0,reverse:false};
 
 export default function VideoStudio({zh}:{zh:boolean}) {
   const t=(cn:string,en:string)=>zh?cn:en;
+  const access=useCapability(true);
+  const canExport=access==="ready";
+  const [join,setJoin]=useState(false);
   const [clip,setClip]=useState<Clip|null>(null);
   const [name,setName]=useState("");
   const [frame,setFrame]=useState(centered);
@@ -29,7 +33,7 @@ export default function VideoStudio({zh}:{zh:boolean}) {
   const checks=clip && inspect(clip);
   const ok=checks && Object.values(checks).every(Boolean);
   const maxStart=clip?Math.max(0,Math.floor((clip.duration-trim.seconds)*100)/100):0;
-  const disabled=loading||busy;
+  const disabled=loading||busy||access==="testing"||access==="blocked";
   const decodeError=t("无法解码该视频，请换用当前浏览器支持的 MP4（H.264）文件。","Cannot decode this video. Try an H.264 MP4 supported by your browser.");
   useEffect(()=>()=>controller.current?.abort(),[]);
   useEffect(()=>()=>{ if(clip) release(clip); },[clip]);
@@ -44,13 +48,17 @@ export default function VideoStudio({zh}:{zh:boolean}) {
     let timer=0;
     const begin=performance.now();
     const render=async()=>{
-      const fraction=playing?(seekPosition+(performance.now()-begin)/(1000*trim.seconds))%1:seekPosition;
+      const elapsed=(performance.now()-begin)/1000;
+      const edge=.8/trim.seconds;
+      const fraction=join?1-edge+(elapsed%1.6)/trim.seconds:
+        playing?(seekPosition+elapsed/trim.seconds)%1:seekPosition;
+      const at=fraction%1;
       try {
-        await seek(clip,sourceTime(clip,trim,fraction),abort.signal);
+        await seek(clip,sourceTime(clip,trim,at),abort.signal);
         if(abort.signal.aborted)return;
         drawFrame(ctx,clip.media,frame,width,height);
         if(playing) {
-          setPosition(fraction);
+          setPosition(at);
           timer=requestAnimationFrame(render);
         }
       } catch {
@@ -59,11 +67,11 @@ export default function VideoStudio({zh}:{zh:boolean}) {
     };
     void render();
     return ()=>{abort.abort();cancelAnimationFrame(timer);};
-  },[clip,disabled,frame,trim,playing,seekPosition,decodeError]);
+  },[clip,disabled,frame,trim,playing,join,seekPosition,decodeError]);
 
   function edit() {
     track("result_edited");
-    setPlaying(false); setError("");setResult("");
+    setJoin(false);setPlaying(false); setError("");setResult("");
   }
   function reframe(f:Framing) { edit();setFrame(f); }
   function update(changes:Partial<Trim>) {
@@ -75,7 +83,8 @@ export default function VideoStudio({zh}:{zh:boolean}) {
   }
 
   async function load(file:File) {
-    if (controller.current) return;
+    if (disabled || controller.current) return;
+    setJoin(false);
     const job=new AbortController();
     controller.current=job;
     setLoading(true);setError("");setResult("");setPlaying(false);setClip(null);
@@ -94,10 +103,10 @@ export default function VideoStudio({zh}:{zh:boolean}) {
   }
 
   async function save() {
-    if (!clip || controller.current) return;
+    if (!clip || !canExport || controller.current) return;
     const job=new AbortController();
     controller.current=job;
-    setPlaying(false);setProgress(0);setError("");setResult("");
+    setJoin(false);setPlaying(false);setProgress(0);setError("");setResult("");
     const finish=processStep("video_convert");
     try {
       const blob=await convert(clip,trim,frame,job.signal,setProgress);
@@ -124,7 +133,8 @@ export default function VideoStudio({zh}:{zh:boolean}) {
     <div className="mx-auto max-w-[1000px]">
       <ToolTabs zh={zh} video/>
       <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight">{t("Spotify Canvas 视频检查与转换","Spotify Canvas Checker & Converter")}</h1>
-      <p className="text-sm text-zinc-400 mt-2 mb-6">{t("检查格式与尺寸，截取 3–8 秒，导出无声 MP4。视频只在此浏览器中处理。","Check the file, trim a 3–8 second loop and export a silent MP4. Your video stays on this device.")}</p>
+      <p className="text-sm text-zinc-400 mt-2 mb-6">{canExport?t("检查格式与尺寸，截取 3–8 秒，导出无声 MP4。视频只在此浏览器中处理。","Check the file, trim a 3–8 second loop and export a silent MP4. Your video stays on this device."):t("在本机检查视频规格，文件不会上传。","Check video specs locally. Your file stays on this device.")}</p>
+      <Capability access={access} zh={zh} checker/>
       {upload}
       {!clip||!checks?<button type="button" disabled={disabled} onClick={()=>fileInput.current?.click()}
         onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)void load(f);}}
@@ -138,14 +148,20 @@ export default function VideoStudio({zh}:{zh:boolean}) {
         <section className="md:sticky md:top-24 p-4 bg-[#17181e] rounded-3xl border border-white/10">
           <div className="relative overflow-hidden rounded-2xl aspect-[9/16] max-h-[min(60vh,565px)] max-md:max-h-[38vh] mx-auto">
             <canvas ref={preview} width={width} height={height} className="w-full h-full" aria-label={t("成片预览","Output preview")}/>
-            {!disabled&&<Pan zh={zh} media={clip.media} frame={frame} change={reframe}/>}
+            {canExport&&!disabled&&<Pan zh={zh} media={clip.media} frame={frame} change={reframe}/>}
           </div>
           <div className="mt-4 flex gap-3 items-center">
-            <button type="button" disabled={disabled} aria-label={playing?t("暂停","Pause"):t("循环预览","Preview loop")} className="rounded-full bg-white/10 p-2.5" onClick={()=>{setPlaybackStart(position);setPlaying(!playing);}}>{playing?<Pause size={16}/>:<Play size={16}/>}</button>
+            <button type="button" disabled={disabled} aria-label={playing?t("暂停","Pause"):t("循环预览","Preview loop")} className="rounded-full bg-white/10 p-2.5" onClick={()=>{setJoin(false);setPlaybackStart(position);setPlaying(!playing);}}>{playing?<Pause size={16}/>:<Play size={16}/>}</button>
             <input aria-label={t("预览位置","Preview position")} className="min-w-0 flex-1 accent-emerald-300" type="range" min={0} max={.999} step={.001} disabled={disabled} value={position}
-              onChange={e=>{setPlaying(false);setPosition(+e.target.value);}}/>
+              onChange={e=>{setJoin(false);setPlaying(false);setPosition(+e.target.value);}}/>
             <span className="tabular-nums text-xs">{(trim.seconds*position).toFixed(1)} / {trim.seconds}s</span>
           </div>
+          {canExport && <button type="button" aria-pressed={playing&&join} disabled={disabled}
+            className={pill+" mt-2 w-full border border-white/10"}
+            onClick={()=>{setJoin(!(join&&playing));setPlaying(!(join&&playing));}}>
+            {join&&playing?t("停止衔接预览","Stop join preview"):t("预览首尾衔接","Preview loop join")}
+          </button>}
+          {canExport && <p className="mt-1 text-center text-xs text-zinc-400">{t("循环查看末尾和开头各 0.8 秒","Compare the last and first 0.8 seconds on repeat")}</p>}
         </section>
         <section className="p-4 sm:p-6 bg-[#17181e] border border-white/10 min-w-0 rounded-3xl">
           <div className="flex gap-3 items-center mb-4">
@@ -166,6 +182,7 @@ export default function VideoStudio({zh}:{zh:boolean}) {
               })}
             </ul>
           </section>
+          {canExport && <>
           <fieldset disabled={disabled} className="mt-5 space-y-4 min-w-0 disabled:opacity-60">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <label>{t("截取起点","Start")} · {trim.start.toFixed(2)}s
@@ -175,20 +192,24 @@ export default function VideoStudio({zh}:{zh:boolean}) {
                 <input type="range" aria-label={t("导出时长","Duration")} value={trim.seconds} min={3} max={8} step={.1} className="w-full block accent-emerald-300 mt-2"
                   onChange={e=>update({seconds:+e.target.value})}/></label>
             </div>
+            {clip.duration>8&&<p className="text-xs text-amber-100">{t("长片默认取前 8 秒。导出前请核对截取起点和下方区间。","Long clip: the first 8 seconds are selected by default. Check the start and range before exporting.")}</p>}
             <div className={group}>
               {[false,true].map(reverse=><button key={String(reverse)} type="button" className={pill}
                 aria-pressed={trim.reverse===reverse} onClick={()=>update({reverse})}>
                 {reverse?t("无缝往返","Seamless bounce"):t("正常播放","Forward")}</button>)}
             </div>
             <p className="text-xs text-zinc-400">{t("取原片","Source")} {trim.start.toFixed(2)}–{Math.min(trim.start+trim.seconds,clip.duration).toFixed(2)}s
-              {trim.reverse?t(" · 正放再倒放，首尾衔接"," · Out and back for a smooth join"):trim.seconds>clip.duration?t(" · 减速适配时长"," · Slowed to fit"):t(" · 保留原播放顺序"," · Original frame order")}</p>
+              {trim.reverse?t(" · 正放再倒放，适合动作或镜头摇移，会改变速度"," · Plays out and back. Good for motion, but changes speed."):trim.seconds>clip.duration?t(" · 减速适配时长"," · Slowed to fit"):t(" · 按原顺序播放，首尾差异大时试试往返"," · Original order. Try bounce if the join jumps.")}</p>
             <FrameControls zh={zh} frame={frame} change={reframe}/>
           </fieldset>
           <div className="mt-5 text-xs text-zinc-400 mb-3">MP4 · 594 × 1056 · 30 fps · {t("静音","Muted")}</div>
+          <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-30 max-sm:bg-[#17181e] max-sm:py-2 max-sm:pl-9 max-sm:pb-[max(.5rem,env(safe-area-inset-bottom))]">
           {busy?<button className="w-full p-3 rounded-full bg-zinc-700" onClick={()=>controller.current?.abort()}>{progress}% · {t("取消导出","Cancel export")}</button>:
             <button type="button" className="w-full p-3 rounded-full bg-emerald-300 text-black font-semibold flex justify-center items-center gap-2 hover:bg-emerald-200" disabled={disabled} onClick={save}>
               <Download size={18}/>{ok?t("导出 MP4","Export MP4"):t("一键修复并下载","Fix & download MP4")}</button>}
+          </div>
           {result && <div role="status" className="text-emerald-300 text-sm mt-3 text-center">{t("导出复检通过","Export verified")} · <a className="underline" href={result} download="MotionCover-Canvas.mp4" onClick={()=>track("download_started",{operation:"video_convert"})}>{t("再次下载","Download again")}</a></div>}
+          </>}
         </section>
       </div>}
       {error&&<p role="alert" className="mt-3 text-amber-200 text-sm">{error}</p>}

@@ -3,7 +3,9 @@
 import { processStep, selectFile, track } from "@/lib/metrics";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, ImagePlus, Music2, Pause, Play, Check, X, Volume2, VolumeX } from "lucide-react";
+import Focus from "./Focus";
+import { Capability, useCapability } from "./Capability";
+import { Maximize2, Download, ImagePlus, Music2, Pause, Play, Check, X, Volume2, VolumeX } from "lucide-react";
 import { ToolTabs, FrameControls, Pan, pill, group } from "./Tools";
 import { centered, compose, type Framing } from "./framing";
 import { brushLayer, type Stroke } from "./motion";
@@ -21,6 +23,10 @@ function Tile({scene}: {scene: Scene}) {
 
 export default function Studio({zh}: {zh:boolean}) {
   const t = (cn:string,en:string) => zh ? cn : en;
+  const access=useCapability(false);
+  const enabled=access==="ready";
+  const [focus,setFocus]=useState(false);
+  const [aac,setAac]=useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const audioCtx = useRef<AudioContext | null>(null);
   const job = useRef<AbortController | null>(null);
@@ -61,7 +67,7 @@ export default function Studio({zh}: {zh:boolean}) {
   const time = useRef(0);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    setArt(demo());
+    if(document.createElement("canvas").getContext("2d"))setArt(demo());
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
     return ()=>{job.current?.abort(); void audioCtx.current?.close();};
   },[]);
@@ -92,13 +98,14 @@ export default function Studio({zh}: {zh:boolean}) {
     }
     tick(begin);
     return ()=>{cancelAnimationFrame(raf);source?.stop();source?.disconnect();};
-  },[scene,playing,busy,seconds,sound,start,listen]);
+  },[scene,playing,busy,seconds,sound,start,listen,focus]);
 
   function changed(edit = true) {
     if (edit && art) track("result_edited");
     setMessage(""); setResult(null);
   }
   async function load(file:File, image:boolean) {
+    if(!enabled||loading||busy)return;
     changed(false); setLoading(true);
     const parsed = selectFile(image ? "image" : "audio");
     try {
@@ -118,6 +125,10 @@ export default function Studio({zh}: {zh:boolean}) {
         if(file.size>50*1024*1024)throw Error();
         const decoded = await decode(file);
         if(decoded.duration<3)throw Error();
+        const audioConfig={codec:"mp4a.40.2", numberOfChannels:Math.min(2,decoded.numberOfChannels),sampleRate:48000,bitrate:128000};
+        let supported=false;
+        try {supported=!!window.AudioData && !!(await window.AudioEncoder?.isConfigSupported(audioConfig))?.supported;} catch { /* silent export remains available */ }
+        setAac(supported);
         setSong(file.name);setSound(decoded);setListen(false);setInclude(false);
         setSeconds(Math.min(seconds,Math.floor(decoded.duration)));setStart(0);
       }
@@ -130,7 +141,7 @@ export default function Studio({zh}: {zh:boolean}) {
     }finally{setLoading(false);}
   }
   async function save() {
-    if(!scene || job.current || loading || mask?.empty)return;
+    if(!enabled || !scene || job.current || loading || mask?.empty)return;
     const controller = new AbortController();
     job.current=controller;
     const finish = processStep(operation);
@@ -151,6 +162,22 @@ export default function Studio({zh}: {zh:boolean}) {
         t("无法编码 MP4。请使用支持 H.264 的新版 Chrome 或 Edge。","MP4 encoding failed. Try a current Chrome or Edge browser with H.264 support."));
     }finally{job.current=null;setProgress(null);}
   }
+  const surface=<>
+            <canvas ref={canvas} width={width} height={height} aria-label={t("动态预览","Loop preview")} className="h-full w-full"/>
+            {enabled && art && !busy && !loading && (local && brush.mode!=="position"
+              ? <Mask {...brushProps}/>
+              : <Pan zh={zh} media={art} frame={frame} change={reframe} aspect={!local && [0,4,5].includes(preset)?1:9/16}/>)}
+  </>;
+  const action=(
+          <div aria-live="polite" className={focus?"": "mt-4 max-sm:sticky max-sm:bottom-0 max-sm:z-30 max-sm:bg-[#17181e] max-sm:pl-9 max-sm:pt-2 max-sm:pb-[max(.5rem,env(safe-area-inset-bottom))]"}>
+            {busy?<button className="w-full p-3 rounded-full bg-zinc-700" onClick={()=>job.current?.abort()}>{progress}% · {t("取消导出","Cancel export")}</button>:
+            <button className="w-full rounded-full bg-emerald-300 text-black font-semibold p-3 flex gap-2 justify-center items-center hover:bg-emerald-200 disabled:opacity-50" disabled={!enabled||!art||loading||mask?.empty} onClick={save}>
+              <Download size={18}/>{!enabled?t("导出不可用","Export unavailable"):loading?t("读取中…","Loading…"):mask?.empty?t("请先涂抹选区","Paint an area first"):t("导出 MP4","Export MP4")}
+            </button>}
+            {result && <a className="block break-all mt-3 text-sm text-emerald-300 underline text-center" onClick={()=>track("download_started", {operation})} href={result.url} download={result.file}>{t("再次下载","Download again")} · {result.file}</a>}
+            {message && <p role="alert" className="mt-3 text-sm text-amber-200">{message}</p>}
+          </div>
+);
   const controls = "flex items-center gap-3 rounded-xl bg-white/[.045] border border-white/10 p-3 min-w-0 cursor-pointer hover:bg-white/10 focus-within:ring-2 focus-within:ring-emerald-300";
   return <main className="min-h-screen bg-[#0c0d11] px-4 pt-24 sm:pt-28 pb-24 text-white">
     <div className="mx-auto max-w-[1000px]">
@@ -160,21 +187,25 @@ export default function Studio({zh}: {zh:boolean}) {
         <span className="rounded-full px-2 py-1 bg-emerald-400/10 text-emerald-300 text-xs">{t("免费","Free")}</span>
       </div>
       <p className="text-sm text-zinc-400 mb-6">{t("仅使用你有权使用的素材。图片和音频留在浏览器中。","Use media you have rights to. Your files stay in this browser.")}</p>
+      <Capability access={access} zh={zh}/>
+      {focus&&<Focus zh={zh} close={()=>setFocus(false)} action={action} busy={busy}
+        options={brush} set={setBrush} undo={()=>redraw(strokes.slice(0,-1))} empty={!strokes.length}
+        playing={playing} toggle={()=>setPlaying(!playing)}>{surface}</Focus>}
       <div className="grid items-start gap-5 md:grid-cols-[minmax(270px,0.83fr)_1.17fr]">
         <section className={"rounded-3xl p-4 bg-[#17181e] border border-white/10 md:sticky md:top-24 "+
           (local?"max-md:sticky max-md:top-20 max-md:z-20 max-md:p-2 max-md:shadow-xl":"")}>
           <div className={"relative overflow-hidden rounded-2xl mx-auto max-h-[min(60vh,565px)] aspect-[9/16] "+
-            (local?"max-md:max-h-[30dvh]":"max-md:max-h-[40vh]")}>
-            <canvas ref={canvas} width={width} height={height} aria-label={t("动态预览","Loop preview")} className="h-full w-full"/>
-            {art && !busy && !loading && (local && brush.mode!=="position"
-              ? <Mask {...brushProps}/>
-              : <Pan zh={zh} media={art} frame={frame} change={reframe} aspect={!local && [0,4,5].includes(preset)?1:9/16}/>)}
+            (local?"max-md:max-h-[43dvh]":"max-md:max-h-[40vh]")}>
+            {!focus&&surface}
             {!name && <span className="pointer-events-none absolute top-3 left-3 text-[11px] text-white bg-black/50 px-2 py-1 rounded-lg">{t("示例","Demo")}</span>}
           </div>
           <div className="flex gap-3 items-center mt-2 md:mt-4">
             <button className="p-2 bg-white/10 rounded-full" disabled={busy} aria-label={playing?t("暂停","Pause"):t("播放","Play")} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={16}/>:<Play size={16}/>}</button>
             <div className="flex-1 h-1 rounded-full bg-white/15 overflow-hidden"><div ref={bar} className="bg-emerald-300 h-full"/></div>
             <span className="text-xs tabular-nums text-zinc-300">{seconds}s</span>
+            {local&&<button className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-300/15 text-emerald-200 text-sm"
+              disabled={busy||loading||!enabled} onClick={()=>{if(brush.mode==="position")setBrush({...brush,mode:"paint",show:true});setFocus(true);}}>
+              <Maximize2 size={16}/>{t("全屏编辑","Full screen")}</button>}
             {sound && <button aria-label={t("试听音乐","Monitor audio")} aria-pressed={listen} disabled={busy} onClick={async()=>{
               try {
                 if(!listen){audioCtx.current ??= new AudioContext();await audioCtx.current.resume();setPlaying(true);}
@@ -184,7 +215,7 @@ export default function Studio({zh}: {zh:boolean}) {
           </div>
         </section>
         <section className="min-w-0 rounded-3xl p-4 sm:p-6 bg-[#17181e] border border-white/10">
-          <fieldset disabled={busy||loading} className="space-y-5 min-w-0 disabled:opacity-60">
+          <fieldset disabled={!enabled||busy||loading} className="space-y-5 min-w-0 disabled:opacity-60">
             <div>
               <h2 className="text-sm font-semibold mb-3">{t("你的素材","Your media")}</h2>
               <div className="grid sm:grid-cols-2 gap-2">
@@ -192,7 +223,7 @@ export default function Studio({zh}: {zh:boolean}) {
                   {image?<ImagePlus className="text-emerald-300 shrink-0" size={20}/>:<Music2 className="text-emerald-300 shrink-0" size={20}/>}
                   <span className="min-w-0"><span className="block text-sm">{image?t("选择图片","Choose image"):t("选择音乐","Choose music")}</span>
                     <span className="block truncate text-xs text-zinc-400 mt-1">{image?name||"JPG · PNG · WebP":song||t("可选 · 跟随节拍","Optional · beat sync")}</span></span>
-                  <input className="sr-only" type="file" accept={image?"image/jpeg,image/png,image/webp":"audio/*"} onChange={e=>{
+                  <input className="sr-only" disabled={!enabled||(!image&&typeof window.OfflineAudioContext==="undefined")} type="file" accept={image?"image/jpeg,image/png,image/webp":"audio/*"} onChange={e=>{
                     const file=e.target.files?.[0];e.target.value="";if(file)void load(file,image);
                   }}/>
                 </label>)}
@@ -223,6 +254,8 @@ export default function Studio({zh}: {zh:boolean}) {
                 </button>)}
               </div>
             </div>}
+            <details open={!local} key={String(local)} className="space-y-4">
+              <summary className="cursor-pointer text-sm font-semibold text-zinc-200">{t("高级参数 · 构图、时长和强度","Advanced · framing, duration & intensity")}</summary>
             <FrameControls zh={zh} frame={frame} change={reframe}/>
             <div className="grid grid-cols-2 gap-6 text-sm">
               <label>{t("时长","Duration")} · {seconds}s
@@ -234,20 +267,15 @@ export default function Studio({zh}: {zh:boolean}) {
                 <input aria-label={t("动效强度","Intensity")} className="mt-2 block w-full accent-emerald-300" type="range" min="10" max="100" value={strength} onChange={e=>{changed();setStrength(+e.target.value);}}/>
               </label>
             </div>
-            {sound && <label className="flex items-center gap-2 text-sm text-zinc-300">
+            </details>
+            {sound&&!aac&&<p className="text-xs text-amber-200">{t("不支持 AAC 编码。仍可跟随节拍并导出无声视频。","AAC encoding is unavailable. Beat sync and silent export still work.")}</p>}
+            {sound && aac && <label className="flex items-center gap-2 text-sm text-zinc-300">
               <input type="checkbox" className="accent-emerald-300" checked={include} onChange={e=>{changed();setInclude(e.target.checked);}}/>
               {t("同时导出音轨（分享用）","Include audio for social sharing")}
             </label>}
             <p className="text-xs text-zinc-400">9:16 · 594 × 1056 · 30 fps · {include?"H.264 + AAC":t("无声循环","Silent loop")}</p>
           </fieldset>
-          <div aria-live="polite" className="mt-4">
-            {busy?<button className="w-full p-3 rounded-full bg-zinc-700" onClick={()=>job.current?.abort()}>{progress}% · {t("取消导出","Cancel export")}</button>:
-            <button className="w-full rounded-full bg-emerald-300 text-black font-semibold p-3 flex gap-2 justify-center items-center hover:bg-emerald-200 disabled:opacity-50" disabled={!art||loading||mask?.empty} onClick={save}>
-              <Download size={18}/>{loading?t("读取中…","Loading…"):mask?.empty?t("请先涂抹选区","Paint an area first"):t("导出 MP4","Export MP4")}
-            </button>}
-            {result && <a className="block mt-3 text-sm text-emerald-300 underline text-center" onClick={()=>track("download_started", {operation})} href={result.url} download={result.file}>{t("再次下载","Download again")} · {result.file}</a>}
-            {message && <p role="alert" className="mt-3 text-sm text-amber-200">{message}</p>}
-          </div>
+          {!focus&&action}
         </section>
       </div>
       <section className="mt-7 text-sm text-zinc-400 leading-6">
